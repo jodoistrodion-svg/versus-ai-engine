@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: versus-ai-engine
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m versus_ai_engine.run
+    plan: free
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: ROLE
+        value: cloud

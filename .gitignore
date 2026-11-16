@@ -1,0 +1,32 @@
+# Environment variables & API keys
+.env
+*.env
+*.env.*
+*.session
+*.session-journal
+
+# Secrets & Tokens
+*token*
+*secret*
+*key*
+!*registry.py
+
+# Python cache & artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# PyInstaller & builds
+build/
+dist/
+*.spec
+*.manifest
+
+# OS metadata
+.DS_Store
+Thumbs.db
+*.log
