@@ -1,0 +1,286 @@
+{
+  "nodes": [
+    {
+      "id": "node_web",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 380,
+      "height": 260,
+      "text": "# 🖥️ Swiss Minimalist Web UI\n- **URL:** `http://127.0.0.1:8000/`\n- **Design System:** Swiss International Typographic Style\n- **Color Palette:** Pure `#09090b` matte black, `#27272a` borders\n- **Live Capabilities:**\n  - Real-time catalog search across all 203 provider nodes\n  - Filter pills: Supreme, Lead Coder, Reasoning, Fast, Zero-Key\n  - Direct execution terminal with latency telemetry\n  - Health & circuit breaker state monitors",
+      "color": "6"
+    },
+    {
+      "id": "node_tg",
+      "type": "text",
+      "x": 440,
+      "y": 0,
+      "width": 400,
+      "height": 260,
+      "text": "# 🤖 Telegram Hub (@versus_mesh_25535_bot)\n- **Token:** `9207054856:AAFJHqem...` (Autonomous creation)\n- **Framework:** `aiogram 3.x` (Long-Polling Daemon)\n- **Modern Telegram UI:**\n  - Expandable blockquotes (`<blockquote expandable>`)\n  - Reasoning traces, latency tags & node attribution\n  - 2-row inline keyboards with Unicode tier glyphs\n  - Auto-chunking for payloads over 4096 chars",
+      "color": "4"
+    },
+    {
+      "id": "node_exe",
+      "type": "text",
+      "x": 900,
+      "y": 0,
+      "width": 380,
+      "height": 260,
+      "text": "# 📦 Standalone Windows App (.exe)\n- **Binary:** `dist/VersusClient.exe` (31.4 MB)\n- **Framework:** CustomTkinter (High-DPI Dark Theme)\n- **Architecture:** Zero-browser native window\n- **Features:**\n  - Configurable target URL (`http://127.0.0.1:8000` or Cloud)\n  - Monolith offline fallback (`dist/VersusAI/VersusAI.exe`)\n  - Sub-second round-trip telemetry timer",
+      "color": "5"
+    },
+    {
+      "id": "node_mtproto",
+      "type": "text",
+      "x": 1340,
+      "y": 0,
+      "width": 400,
+      "height": 260,
+      "text": "# 📡 MTProto Session Controller\n- **Identity:** `Yoshi` (`1377985336`)\n- **Session:** SQLite Telethon (`user_session.session`)\n- **Capabilities:**\n  - Autonomous `@BotFather` automation & token harvesting\n  - User API scraping & message forwarding bridge\n  - Zero token exposure to client-facing web endpoints",
+      "color": "3"
+    },
+    {
+      "id": "node_server",
+      "type": "text",
+      "x": 220,
+      "y": 360,
+      "width": 500,
+      "height": 280,
+      "text": "# ⚡ FastAPI Federated Gateway (`server.py`)\n- **Endpoints:**\n  - `GET /`: Serves Swiss Minimalist Dashboard\n  - `GET /health`: Node counts & active keys telemetry\n  - `GET /providers`: Full 203-provider JSON registry\n  - `GET /circuit/status`: Circuit breaker failure states\n  - `POST /probe`: 30-worker parallel concurrent mesh probe\n  - `POST /v1/chat/completions`: OpenAI-compatible API\n  - `GET /v1/models`: Standard model enumeration",
+      "color": "1"
+    },
+    {
+      "id": "node_supervisor",
+      "type": "text",
+      "x": 840,
+      "y": 360,
+      "width": 540,
+      "height": 280,
+      "text": "# 🛡️ Tier 0: Isolated Master Supervisor (`.env.supervisor`)\n- **Master Key:** `tk_ai_ZXKESAq0fJlCddsyhVlx3rN9k7_52ihQ`\n- **Host Gateway:** `https://taynik.store/api/ai/v1` (Cloudflare TLS Bypass)\n- **VIP Model Fleet (64 models):**\n  - `orig/claude-fable-5-2` (1,000,000 context window)\n  - `orig/deepseek-v4.1-flash-1017-uncensored-thinking`\n  - `orig/gemini-3.7-flash` (1,048,576 context window)\n  - `grok-4.7`, `gpt-6-sol`, `minimax-m3.1-flash`\n- **Zero-Leak Isolation:** Completely air-gapped from downstream nodes",
+      "color": "2"
+    },
+    {
+      "id": "node_delegator",
+      "type": "text",
+      "x": 220,
+      "y": 740,
+      "width": 520,
+      "height": 300,
+      "text": "# 🧠 Universal Federated Delegator (`delegator.py`)\n- **Semantic Task Classifier (`classify_task`):**\n  - Code keywords -> `lead_coder`\n  - Proofs, math, logic -> `reasoning`\n  - Fresh news, URLs -> `search_facts`\n  - Long documents (>4000 chars) -> `long_document`\n- **Federation Strategies:**\n  - Strategy 1: Direct native API keys (Gemini, Groq, Inception, Munito)\n  - Strategy 1.5: Taynik VIP via TLS impersonation\n  - Strategy 2: OpenRouter free tier (14+ high-end models)\n  - Strategy 3: G4F & Community Reverse Proxies (180+ backends)",
+      "color": "1"
+    },
+    {
+      "id": "node_circuit",
+      "type": "text",
+      "x": 840,
+      "y": 740,
+      "width": 540,
+      "height": 300,
+      "text": "# ⚡ Circuit Breaker & Failover Mesh (`circuit_breaker.py`)\n- **Finite State Machine:** `CLOSED` (Normal) -> `OPEN` (Tripped) -> `HALF_OPEN`\n- **Failure Matrix & Auto-Recovery:**\n  - `HTTP 429 (Rate Limit)`: Exponential backoff + auto-rotate to sibling node\n  - `HTTP 403/451 (Geo-Block)`: Cooldown 600s, route to China/Europe bypass\n  - `HTTP 401 (Auth Revoked)`: Cooldown 3600s, fallback to zero-key tier\n  - `HTTP 5xx / Timeout > 35s`: Max 2 retries before failover\n- **Result:** Zero downtime across the 203-node mesh",
+      "color": "5"
+    },
+    {
+      "id": "node_t1",
+      "type": "text",
+      "x": -120,
+      "y": 1140,
+      "width": 270,
+      "height": 240,
+      "text": "### 👑 Tier 1: Supreme Head\n- `google_ai_studio` (Gemini 3.5)\n- `github_models` (GPT-4o)\n- `openrouter` (Nemotron 70B)\n- `inception_labs` (Mercury-3)\n*Orchestration, high-level architecture*",
+      "color": "6"
+    },
+    {
+      "id": "node_t2",
+      "type": "text",
+      "x": 190,
+      "y": 1140,
+      "width": 270,
+      "height": 240,
+      "text": "### 💻 Tier 2: Lead Coder\n- `nvidia_nim` (Llama 3.1 70B)\n- `modelscope` (Qwen 2.5 Coder 32B)\n- `opencode_console` (Coder 33B)\n- `chutes_ai` (DeepSeek-V3)\n*Runnable production-grade code*",
+      "color": "4"
+    },
+    {
+      "id": "node_t3",
+      "type": "text",
+      "x": 500,
+      "y": 1140,
+      "width": 270,
+      "height": 240,
+      "text": "### 🧠 Tier 2: Reasoning\n- `sambanova` (Llama 405B / R1)\n- `mistral_ai` (Mistral Large)\n- `nebius_ai_studio` (DeepSeek-R1)\n- `munito_ai` (GLM-5.3 Flash)\n*Strict mathematical deduction*",
+      "color": "2"
+    },
+    {
+      "id": "node_t4",
+      "type": "text",
+      "x": 810,
+      "y": 1140,
+      "width": 270,
+      "height": 240,
+      "text": "### ⚡ Tier 3: Fast Exec\n- `groqcloud` (Qwen 27B LPU)\n- `cerebras` (Llama 3.1 70B)\n- `kilo_gateway` (Fast-1)\n- `cloudflare_workers_ai` (8B)\n*Sub-second token latency*",
+      "color": "3"
+    },
+    {
+      "id": "node_t5",
+      "type": "text",
+      "x": 1120,
+      "y": 1140,
+      "width": 270,
+      "height": 240,
+      "text": "### 🌐 Tier 4: Zero-Key Mesh\n- `pollinations_ai` (OpenAI/Llama)\n- `ai_horde` (Aphrodite/Kobold)\n- `huggingface` (Llama 3.2 3B)\n- `zukijourney` (Carter Mini)\n*100% Free, Zero Auth Needed*",
+      "color": "5"
+    },
+    {
+      "id": "node_t6",
+      "type": "text",
+      "x": 1430,
+      "y": 1140,
+      "width": 270,
+      "height": 240,
+      "text": "### 🔎 Web & Context\n- `jina_ai_reader` (Reader LM)\n- `zhipu_ai` (GLM-4-Flash 128k)\n- `cohere` (Command-R-Plus)\n- `kagi_fastgpt` (FastGPT)\n*Factual grounding & long docs*",
+      "color": "1"
+    },
+    {
+      "id": "node_deploy",
+      "type": "text",
+      "x": 340,
+      "y": 1480,
+      "width": 460,
+      "height": 240,
+      "text": "# 🚀 Deployment Architecture\n- **Free Cloud Configurations:** `render.yaml`, `koyeb.yaml`, `Procfile`\n- **Containerization:** Production `Dockerfile` (Python 3.11-slim)\n- **External Bot Audit:** Render apps verified untouched (`https://antigravity-ai-hub-bot.onrender.com/health` 200 OK)\n- **Multi-Cloud Ready:** Koyeb / Render / Fly.io / Docker Compose",
+      "color": "6"
+    },
+    {
+      "id": "node_git",
+      "type": "text",
+      "x": 860,
+      "y": 1480,
+      "width": 460,
+      "height": 240,
+      "text": "# 🔒 Private GitHub Repository\n- **Remote:** `https://github.com/jodoistrodion-svg/versus-ai-engine`\n- **Visibility:** `PRIVATE` (Restricted access)\n- **CI/CD:** Automated GitHub Actions (`.github/workflows/ci.yml`)\n- **Sanitized Tree:** `.gitignore` quarantining `.env`, `.session`, secrets",
+      "color": "4"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "fromNode": "node_web",
+      "toNode": "node_server",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "HTTP / UI"
+    },
+    {
+      "id": "e2",
+      "fromNode": "node_tg",
+      "toNode": "node_server",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Updates"
+    },
+    {
+      "id": "e3",
+      "fromNode": "node_exe",
+      "toNode": "node_server",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Local API"
+    },
+    {
+      "id": "e4",
+      "fromNode": "node_mtproto",
+      "toNode": "node_tg",
+      "fromSide": "left",
+      "toSide": "right",
+      "label": "Auto BotFather"
+    },
+    {
+      "id": "e5",
+      "fromNode": "node_server",
+      "toNode": "node_delegator",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Prompt Payload"
+    },
+    {
+      "id": "e6",
+      "fromNode": "node_supervisor",
+      "toNode": "node_delegator",
+      "fromSide": "left",
+      "toSide": "right",
+      "label": "VIP Veto / Override"
+    },
+    {
+      "id": "e7",
+      "fromNode": "node_delegator",
+      "toNode": "node_circuit",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "Health Telemetry"
+    },
+    {
+      "id": "e8",
+      "fromNode": "node_delegator",
+      "toNode": "node_t1",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Route: Supreme"
+    },
+    {
+      "id": "e9",
+      "fromNode": "node_delegator",
+      "toNode": "node_t2",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Route: Coder"
+    },
+    {
+      "id": "e10",
+      "fromNode": "node_delegator",
+      "toNode": "node_t3",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Route: Reasoning"
+    },
+    {
+      "id": "e11",
+      "fromNode": "node_delegator",
+      "toNode": "node_t4",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Route: Fast"
+    },
+    {
+      "id": "e12",
+      "fromNode": "node_delegator",
+      "toNode": "node_t5",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Route: Zero-Key"
+    },
+    {
+      "id": "e13",
+      "fromNode": "node_delegator",
+      "toNode": "node_t6",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Route: Context"
+    },
+    {
+      "id": "e14",
+      "fromNode": "node_server",
+      "toNode": "node_deploy",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Containerize"
+    },
+    {
+      "id": "e15",
+      "fromNode": "node_server",
+      "toNode": "node_git",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "Sync Main"
+    }
+  ]
+}

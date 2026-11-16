@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VERSUS AI — Massive System Canvas</title>
+    <style>
+        :root {
+            --bg: #09090b;
+            --surface: #121214;
+            --border: #27272a;
+            --text: #f4f4f5;
+            --text-muted: #71717a;
+            --accent: #ffffff;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+            --font-mono: "JetBrains Mono", Consolas, monospace;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font-sans);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            user-select: none;
+        }
+        .header {
+            position: absolute;
+            top: 20px;
+            left: 24px;
+            z-index: 100;
+            background: rgba(18, 18, 20, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            padding: 12px 20px;
+            border-radius: 4px;
+            pointer-events: auto;
+        }
+        .header h1 {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        .header .sub {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+        .controls {
+            position: absolute;
+            bottom: 24px;
+            right: 24px;
+            z-index: 100;
+            display: flex;
+            gap: 8px;
+            background: rgba(18, 18, 20, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            padding: 8px;
+            border-radius: 4px;
+        }
+        .btn {
+            background: #18181b;
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 6px 12px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            cursor: pointer;
+            border-radius: 2px;
+        }
+        .btn:hover { background: #27272a; }
+        #canvasViewport {
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            position: relative;
+        }
+        #canvasViewport:active { cursor: grabbing; }
+        #canvasPlane {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform-origin: 0 0;
+        }
+        .canvas-node {
+            position: absolute;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 20px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            overflow: auto;
+        }
+        .canvas-node h1 { font-size: 15px; margin-bottom: 8px; color: #fff; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+        .canvas-node h3 { font-size: 13px; margin-bottom: 6px; color: #fff; }
+        .canvas-node p, .canvas-node li { font-size: 11px; line-height: 1.5; color: #d4d4d8; font-family: var(--font-mono); }
+        .canvas-node ul { padding-left: 16px; margin: 6px 0; }
+        .canvas-node strong { color: #fff; }
+        .canvas-node code { background: #18181b; padding: 1px 4px; border: 1px solid var(--border); border-radius: 2px; font-size: 10px; }
+        .color-1 { border-top: 3px solid #3b82f6; }
+        .color-2 { border-top: 3px solid #10b981; }
+        .color-3 { border-top: 3px solid #f59e0b; }
+        .color-4 { border-top: 3px solid #8b5cf6; }
+        .color-5 { border-top: 3px solid #ef4444; }
+        .color-6 { border-top: 3px solid #ec4899; }
+        svg.edges-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4000px;
+            height: 4000px;
+            pointer-events: none;
+            z-index: 1;
+        }
+        path.canvas-edge {
+            stroke: #3f3f46;
+            stroke-width: 2px;
+            fill: none;
+            stroke-dasharray: 4;
+            animation: dash 30s linear infinite;
+        }
+        @keyframes dash {
+            to { stroke-dashoffset: -1000; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>VERSUS AI // MASSIVE ARCHITECTURE CANVAS</h1>
+        <div class="sub">16 Subsystems / 203 Nodes / Tier-0 Isolated Supervisor / Pure Swiss System Design</div>
+    </div>
+    <div class="controls">
+        <button class="btn" onclick="zoomIn()">Zoom +</button>
+        <button class="btn" onclick="zoomOut()">Zoom -</button>
+        <button class="btn" onclick="resetView()">Reset View</button>
+    </div>
+
+    <div id="canvasViewport">
+        <div id="canvasPlane">
+            <svg class="edges-layer" id="edgesLayer"></svg>
+            <div id="nodesContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let scale = 0.65;
+        let panX = 150;
+        let panY = 60;
+        let isDragging = false;
+        let startX, startY;
+
+        const plane = document.getElementById('canvasPlane');
+        const viewport = document.getElementById('canvasViewport');
+
+        function updateTransform() {
+            plane.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+        }
+
+        viewport.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.canvas-node')) return;
+            isDragging = true;
+            startX = e.clientX - panX;
+            startY = e.clientY - panY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            panX = e.clientX - startX;
+            panY = e.clientY - startY;
+            updateTransform();
+        });
+
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        viewport.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 0.9 : 1.1;
+            scale = Math.min(Math.max(0.2, scale * delta), 2.5);
+            updateTransform();
+        }, { passive: false });
+
+        function zoomIn() { scale = Math.min(2.5, scale * 1.2); updateTransform(); }
+        function zoomOut() { scale = Math.max(0.2, scale / 1.2); updateTransform(); }
+        function resetView() { scale = 0.65; panX = 150; panY = 60; updateTransform(); }
+
+        async function loadCanvas() {
+            try {
+                const res = await fetch('VERSUS_SYSTEM_ARCHITECTURE.canvas');
+                const data = await res.json();
+                renderCanvas(data);
+            } catch(e) {
+                console.error("Failed to load canvas data", e);
+            }
+        }
+
+        function renderCanvas(data) {
+            const container = document.getElementById('nodesContainer');
+            const svg = document.getElementById('edgesLayer');
+
+            data.nodes.forEach(n => {
+                const div = document.createElement('div');
+                div.className = `canvas-node color-${n.color || '1'}`;
+                div.style.left = n.x + 'px';
+                div.style.top = n.y + 'px';
+                div.style.width = n.width + 'px';
+                div.style.height = n.height + 'px';
+                
+                // Parse markdown-like text
+                let html = n.text
+                    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+                    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+                    .replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/gim, '<em>$1</em>')
+                    .replace(/`(.*?)`/gim, '<code>$1</code>')
+                    .replace(/^\- (.*$)/gim, '<li>$1</li>');
+                
+                div.innerHTML = html;
+                container.appendChild(div);
+            });
+
+            // Draw connecting lines
+            const nodeMap = {};
+            data.nodes.forEach(n => nodeMap[n.id] = n);
+
+            data.edges.forEach(e => {
+                const from = nodeMap[e.fromNode];
+                const to = nodeMap[e.toNode];
+                if (!from || !to) return;
+
+                const fx = from.x + from.width / 2;
+                const fy = from.y + from.height;
+                const tx = to.x + to.width / 2;
+                const ty = to.y;
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                const d = `M ${fx} ${fy} C ${fx} ${fy + 60}, ${tx} ${ty - 60}, ${tx} ${ty}`;
+                path.setAttribute('d', d);
+                path.setAttribute('class', 'canvas-edge');
+                svg.appendChild(path);
+            });
+
+            updateTransform();
+        }
+
+        loadCanvas();
+    </script>
+</body>
+</html>
