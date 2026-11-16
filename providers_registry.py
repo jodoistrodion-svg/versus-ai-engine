@@ -44,8 +44,9 @@ class ProviderMeta:
     models: List[str] = field(default_factory=list)
 
 
-# Complete registry of all 199 providers
+# Complete registry of all 203 providers
 ALL_PROVIDERS: List[ProviderMeta] = [
+    ProviderMeta(0, "taynik_store", "Taynik Store VIP", "taynik.store", "https://taynik.store/api/ai/v1", Protocol.OPENAI_COMPAT, Tier.SUPREME, "orig/claude-fable-5-2", "TAYNIK_API_KEY", True, True, True, "64 VIP Models including Claude Fable 5.2 and DeepSeek V4.1 Uncensored"),
     ProviderMeta(1, "google_ai_studio", "Google AI Studio", "google.com", "https://generativelanguage.googleapis.com/v1beta", Protocol.GEMINI_NATIVE, Tier.SUPREME, "gemini-3.5-flash", "GEMINI_API_KEY", True, True, False, "Official Google Gemini API"),
     ProviderMeta(2, "nvidia_nim", "NVIDIA NIM", "nvidia.com", "https://integrate.api.nvidia.com/v1", Protocol.OPENAI_COMPAT, Tier.LEAD_CODER, "meta/llama-3.1-70b-instruct", "NVIDIA_API_KEY", True, True, True, "NVIDIA Build hosted enterprise models"),
     ProviderMeta(3, "openrouter", "OpenRouter", "openrouter.ai", "https://openrouter.ai/api/v1", Protocol.OPENAI_COMPAT, Tier.ROUTERS, "nvidia/nemotron-3.5-lightning:free", "OPENROUTER_API_KEY", True, True, True, "Unified aggregator with free and paid tiers"),

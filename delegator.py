@@ -77,6 +77,28 @@ class UniversalFederatedDelegator:
                 return data["candidates"][0]["content"]["parts"][0]["text"].strip()
             raise Exception(f"Gemini HTTP {resp.status_code}: {resp.text[:100]}")
 
+        # Strategy 1.5: Taynik Store VIP Gateway (with Cloudflare TLS bypass)
+        if slug == "taynik_store" and key:
+            from curl_cffi import requests as cffi_requests
+            url = f"{p.base_url.rstrip('/')}/chat/completions"
+            headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+            payload = {
+                "model": p.default_model,
+                "messages": [
+                    {"role": "system", "content": sys_msg},
+                    {"role": "user", "content": prompt}
+                ],
+                "max_tokens": 3000
+            }
+            resp = await asyncio.to_thread(cffi_requests.post, url, json=payload, headers=headers, impersonate="chrome124", timeout=REQUEST_TIMEOUT_SECONDS)
+            if resp.status_code == 200:
+                data = resp.json()
+                msg = data["choices"][0]["message"]
+                content = msg.get("content") or msg.get("reasoning") or ""
+                if content:
+                    return content.strip()
+            raise Exception(f"Taynik HTTP {resp.status_code}: {resp.text[:100]}")
+
         # Strategy 2: Direct OpenAI Compat with active personal key
         if p.protocol == Protocol.OPENAI_COMPAT and key and key != "ZERO_KEY_FREE":
             headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
