@@ -209,20 +209,35 @@ class UniversalFederatedDelegator:
         if preferred_slug and preferred_slug in PROVIDERS_MAP:
             candidates.append(PROVIDERS_MAP[preferred_slug])
 
-        # Add tier leaders first
+        # Chief Delegator Priority:
+        # Google AI Studio (Gemini 3.5 Flash) & GroqCloud are the fastest, virtually unlimited,
+        # zero-cost master routing engines. For greetings ("привет") and general conversation,
+        # they take priority over expensive VIP models like Claude Fable 5.2.
+        chief_delegators = [p for p in ALL_PROVIDERS if p.slug in ["google_ai_studio", "groqcloud"]]
+
+        if category == TaskCategory.GENERAL:
+            # Greetings, small talk, routing decisions -> Free Unlimited Master Engines first
+            for p in chief_delegators:
+                if p not in candidates and circuit_breaker.can_execute(p.slug):
+                    candidates.append(p)
+
+        # Add tier leaders based on task semantics
         tier_map = {
             TaskCategory.CODE: [Tier.LEAD_CODER, Tier.SUPREME, Tier.FAST_EXEC],
             TaskCategory.REASONING: [Tier.REASONING, Tier.SUPREME, Tier.LONG_CONTEXT],
             TaskCategory.SEARCH_FACTS: [Tier.SEARCH_WEB, Tier.SUPREME, Tier.FAST_EXEC],
             TaskCategory.LONG_DOCUMENT: [Tier.LONG_CONTEXT, Tier.SUPREME, Tier.REASONING],
-            TaskCategory.GENERAL: [Tier.SUPREME, Tier.FAST_EXEC, Tier.REASONING]
+            TaskCategory.GENERAL: [Tier.FAST_EXEC, Tier.SUPREME, Tier.ZERO_KEY]
         }
-        for t in tier_map.get(category, [Tier.SUPREME, Tier.FAST_EXEC]):
+        for t in tier_map.get(category, [Tier.FAST_EXEC, Tier.SUPREME]):
             for p in get_providers_by_tier(t):
+                # Don't waste Fable on trivial general small-talk unless explicitly chosen
+                if p.slug == "taynik_store" and category == TaskCategory.GENERAL and not preferred_slug:
+                    continue
                 if p not in candidates and circuit_breaker.can_execute(p.slug):
                     candidates.append(p)
 
-        # Append remaining catalog so all 202 providers are eligible
+        # Append remaining catalog so all 203 providers are eligible as fallbacks
         for p in ALL_PROVIDERS:
             if p not in candidates and circuit_breaker.can_execute(p.slug):
                 candidates.append(p)
