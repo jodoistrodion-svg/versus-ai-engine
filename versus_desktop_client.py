@@ -76,7 +76,21 @@ class VersusClient(ctk.CTk):
             height=32
         )
         self.url_entry.insert(0, DEFAULT_SERVER_URL)
-        self.url_entry.pack(fill="x", padx=20, pady=(0, 20))
+        self.url_entry.pack(fill="x", padx=20, pady=(0, 10))
+
+        # Unified SQL Sync Button
+        self.btn_sync = ctk.CTkButton(
+            self.sidebar,
+            text="SYNC MESH SQL 🗘",
+            command=self.sync_history,
+            fg_color="#27272a",
+            text_color="#f4f4f5",
+            hover_color="#3f3f46",
+            font=ctk.CTkFont(family="Consolas", size=10, weight="bold"),
+            corner_radius=2,
+            height=32
+        )
+        self.btn_sync.pack(fill="x", padx=20, pady=(0, 20))
 
         # Circuit Breaker Indicator
         self.circuit_lbl = ctk.CTkLabel(
@@ -159,6 +173,31 @@ class VersusClient(ctk.CTk):
             height=42
         )
         self.btn_send.grid(row=0, column=1)
+
+    def sync_history(self):
+        backend = self.url_entry.get().strip().rstrip("/")
+        def worker():
+            try:
+                req = urllib.request.Request(f"{backend}/api/sync/history?limit=30")
+                with urllib.request.urlopen(req, timeout=10) as response:
+                    data = json.loads(response.read().decode("utf-8"))
+                    history = data.get("history", [])
+                    self.terminal.insert("end", f"\n// === SYNCED {len(history)} MESSAGES FROM UNIFIED SQL MESH ===\n")
+                    for m in history:
+                        src = m.get("source", "unknown").upper()
+                        role = m.get("role", "user")
+                        p = m.get("provider") or ""
+                        lat = m.get("latency_ms", 0)
+                        content = m.get("content", "").strip()
+                        if role == "user":
+                            self.terminal.insert("end", f"[{src} USER]: {content}\n")
+                        else:
+                            self.terminal.insert("end", f"[{src} AI ({p} · {lat}ms)]: {content}\n")
+                    self.terminal.insert("end", "// ==================================================\n\n")
+                    self.terminal.see("end")
+            except Exception as e:
+                self.terminal.insert("end", f"\n[SYNC ERROR]: {str(e)}\n")
+        threading.Thread(target=worker, daemon=True).start()
 
     def dispatch(self):
         prompt = self.input_field.get().strip()

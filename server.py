@@ -5,10 +5,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
+from .config import PORT
 from .circuit_breaker import circuit_breaker
 from .delegator import delegator
 from .probe import run_full_probe
 from .providers_registry import ALL_PROVIDERS, PROVIDERS_MAP, get_active_key
+from .db import save_message, get_history
 
 app = FastAPI(title="Versus Multi-Agent Engine", version="1.0.0")
 
@@ -31,6 +33,25 @@ class ChatCompletionRequest(BaseModel):
     messages: List[ChatMessage]
     temperature: Optional[float] = 0.7
     max_tokens: Optional[int] = 4096
+
+
+@app.get("/api/sync/history")
+async def api_sync_history(user_id: Optional[str] = "1377985336", limit: int = 50):
+    """Unified cross-platform history: Telegram, Web, Desktop."""
+    return {"history": get_history(user_id=user_id, limit=limit)}
+
+
+@app.post("/api/sync/message")
+async def api_sync_message(req: Dict[str, Any]):
+    source = req.get("source", "web")
+    user_id = req.get("user_id", "1377985336")
+    role = req.get("role", "user")
+    content = req.get("content", "")
+    provider = req.get("provider")
+    model = req.get("model")
+    latency_ms = req.get("latency_ms", 0)
+    msg_id = save_message(source, user_id, role, content, provider, model, latency_ms)
+    return {"status": "saved", "id": msg_id}
 
 
 @app.get("/health")

@@ -26,8 +26,17 @@ async def main():
     bot_app = create_bot_app()
     if bot_app:
         bot, dp = bot_app
-        logger.info("Starting Telegram Bot polling loop...")
-        tasks.append(asyncio.create_task(dp.start_polling(bot)))
+        logger.info("Starting Telegram Bot auto-reconnecting polling loop...")
+
+        async def poll_with_reconnect():
+            while True:
+                try:
+                    await dp.start_polling(bot, handle_signals=False)
+                except Exception as e:
+                    logger.warning(f"Telegram polling transient network drop: {e}. Auto-reconnecting in 3s...")
+                    await asyncio.sleep(3)
+
+        tasks.append(asyncio.create_task(poll_with_reconnect()))
     else:
         logger.info("Telegram Bot token not provided or empty; running Web/REST API only.")
 

@@ -15,6 +15,7 @@ from .config import TELEGRAM_BOT_TOKEN, TG_SESSION_PATH, PORT
 from .delegator import delegator, classify_task
 from .probe import run_full_probe
 from .providers_registry import ALL_PROVIDERS, PROVIDERS_MAP, Tier, get_active_key
+from .db import save_message
 
 logger = logging.getLogger("versus.bot")
 
@@ -186,6 +187,7 @@ def create_bot_app() -> Optional[Tuple[Bot, Dispatcher]]:
 
     async def process_query(message: types.Message, text: str, user_id: int, preferred_slug: Optional[str] = None):
         USER_LAST_PROMPT[user_id] = text
+        save_message(source="telegram", user_id=str(user_id), role="user", content=text)
         start_time = time.perf_counter()
 
         await message.bot.send_chat_action(chat_id=message.chat.id, action="typing")
@@ -212,6 +214,16 @@ def create_bot_app() -> Optional[Tuple[Bot, Dispatcher]]:
         model_name = res.get("model", "default")
         slug = res.get("slug", "auto")
         raw_text = res.get("text", "")
+
+        save_message(
+            source="telegram",
+            user_id=str(user_id),
+            role="assistant",
+            content=raw_text,
+            provider=provider_name,
+            model=model_name,
+            latency_ms=elapsed_ms
+        )
 
         # Format exactly as shown in reference:
         # Provider Name · Model Display · latency ms
