@@ -1,0 +1,84 @@
+name: VersusAI verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - work/agent-coordination-and-oauth-hardening
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-windows:
+    name: Desktop typecheck, IPC security and build (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install desktop dependencies
+        working-directory: apps/desktop
+        run: npm install --no-audit --no-fund
+      - name: Typecheck desktop
+        working-directory: apps/desktop
+        run: npm run typecheck
+      - name: Test IPC security
+        working-directory: apps/desktop
+        run: npm run test:ipc-security
+      - name: Build desktop
+        working-directory: apps/desktop
+        run: npm run build
+
+  gateway-streaming:
+    name: Gateway SSE and gRPC streaming tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: versus_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d versus_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      VERSUS_TEST_POSTGRES_DSN: postgres://postgres:postgres@localhost:5432/versus_test?sslmode=disable
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.0"
+          cache: true
+      - name: Test federation SSE parser
+        run: go test ./services/cloud-gateway/internal/federation -count=1
+      - name: Test live SSE-to-gRPC forwarding
+        run: go test ./services/cloud-gateway/internal/server -run '^TestGatewayStreamChatCompletionAndRAGInjection$' -count=1
+
+  federation-python:
+    name: Federation provider and API streaming tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install federation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r versus_ai_engine/requirements.txt pytest
+      - name: Test provider and API SSE streaming
+        run: python -m pytest versus_ai_engine/test_streaming.py -q
