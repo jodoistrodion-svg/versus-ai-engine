@@ -178,16 +178,24 @@ def run_cmd(
     cwd: Path | None = None,
     timeout: int = GIT_TIMEOUT_SEC,
 ) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        args,
-        cwd=str(cwd) if cwd else None,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        check=False,
-    )
+    try:
+        return subprocess.run(
+            args,
+            cwd=str(cwd) if cwd else None,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(
+            args=args,
+            returncode=124,
+            stdout="",
+            stderr=f"Command timed out after {timeout}s",
+        )
 
 
 def _is_pid_watcher(pid: int) -> bool:
@@ -531,9 +539,13 @@ def cmd_daemon(args: argparse.Namespace) -> int:
     logger.log("INFO", f"Watcher daemon started (PID {os.getpid()}) on {repo_dir} [{EXPECTED_BRANCH}]")
     try:
         while True:
-            ok, summary = poll_once(
-                repo_dir, state_dir, logger, dry_run=False, agy_exe=args.agy, agent_timeout=args.agent_timeout
-            )
+            try:
+                ok, summary = poll_once(
+                    repo_dir, state_dir, logger, dry_run=False, agy_exe=args.agy, agent_timeout=args.agent_timeout
+                )
+            except Exception as exc:
+                ok, summary = False, f"unexpected poll error: {exc}"
+                logger.log("ERROR", summary)
             if ok:
                 backoff = args.interval
                 time.sleep(args.interval)
