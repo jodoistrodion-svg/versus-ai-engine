@@ -387,35 +387,43 @@ func TestGatewayStreamChatCompletionAndRAGInjection(t *testing.T) {
 					Role    string `json:"role"`
 					Content string `json:"content"`
 				} `json:"messages"`
+				Stream bool `json:"stream"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
+			if !body.Stream {
+				t.Errorf("expected Gateway to request upstream SSE streaming")
+			}
 			for _, m := range body.Messages {
 				if m.Role == "system" {
 					capturedSystemPrompt = m.Content
 				}
 			}
-			longText := strings.Repeat("Versus gRPC stream chunk проверка UTF-8. ", 15)
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"id":    "chatcmpl-test-1",
-				"model": "qwen-coder",
-				"choices": []map[string]any{
-					{
+			w.Header().Set("Content-Type", "text/event-stream")
+			parts := []string{"Versus gRPC stream chunk ", "проверка UTF-8. ", strings.Repeat("токен ", 15)}
+			for _, part := range parts {
+				frame, _ := json.Marshal(map[string]any{
+					"id": "chatcmpl-test-1",
+					"model": "qwen-coder",
+					"choices": []map[string]any{{
 						"index": 0,
-						"message": map[string]any{
-							"role":    "assistant",
-							"content": longText,
-						},
-						"finish_reason": "stop",
-					},
-				},
-				"usage": map[string]any{
-					"prompt_tokens":     42,
-					"completion_tokens": 99,
-				},
-				"_versus_meta": map[string]any{
-					"provider": "openrouter",
-				},
+						"delta": map[string]any{"content": part},
+						"finish_reason": nil,
+					}},
+				})
+				_, _ = fmt.Fprintf(w, "data: %s\\n\\n", frame)
+				if flusher, ok := w.(http.Flusher); ok {
+					flusher.Flush()
+				}
+			}
+			finalFrame, _ := json.Marshal(map[string]any{
+				"id": "chatcmpl-test-1",
+				"model": "qwen-coder",
+				"choices": []map[string]any{{"index": 0, "delta": map[string]any{}, "finish_reason": "stop"}},
+				"usage": map[string]any{"prompt_tokens": 42, "completion_tokens": 99},
+				"_versus_meta": map[string]any{"provider": "openrouter"},
 			})
+			_, _ = fmt.Fprintf(w, "data: %s\\n\\n", finalFrame)
+			_, _ = fmt.Fprint(w, "data: [DONE]\\n\\n")
 		default:
 			http.NotFound(w, r)
 		}
