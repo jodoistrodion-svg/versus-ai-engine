@@ -3,7 +3,7 @@
 - **Task ID / title:** `VAI-001` — Harden and verify desktop OAuth callback binding
 - **Branch:** `work/agent-coordination-and-oauth-hardening`
 - **Starting HEAD:** `5725e3d`
-- **Final HEAD / commit SHA:** `pending-commit` (updated in commit message / post-commit)
+- **Antigravity report commit:** `fa11d29602dfe53d6b81efb29a0c07faf2d56db6`
 - **Files changed:**
   - `TASKS.md` — updated `VAI-001` status from `READY` to `REVIEW`.
   - `AI_REPORT.md` — replaced template with actual verification results.
