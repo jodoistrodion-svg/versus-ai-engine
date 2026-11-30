@@ -146,3 +146,43 @@ For each dispatched task:
 - **VAI-003:** Review public Gateway TLS configuration and remove legacy IP/certificate pinning only with a verified hostname/certificate migration path.
 - **VAI-004:** Establish fast CI checks for Go Gateway, Go Local Agent, Desktop and Python AI Core without triggering expensive end-to-end tests on every documentation-only change.
 - **VAI-005:** Review release signing and update publisher verification.
+
+
+## VAI-007 — Make Antigravity headless dispatch reliable and least-privilege
+
+**Status:** READY  
+**Branch:** `work/agent-coordination-and-oauth-hardening`  
+**Executor:** `ANTIGRAVITY_LOCAL_IMPLEMENTATION`  
+**Dispatch:** `MANUAL_BOOTSTRAP`  
+**Target SHA:** `bb4cc1e98eb9947ec62f6faff84a856f616d1413`  
+**Technical owner:** Versus  
+**Priority:** P0 — unattended execution blocker
+
+### Context
+
+VAI-006's watcher and its controlled mock-dispatch tests are present, but all three real `agy -p` smoke tests timed out before the first turn (`num_turns: 0`). Therefore the real Watcher → Antigravity → GitHub loop is not verified. The current dispatcher also invokes `agy -p` with `--mode accept-edits`, while the task protocol says ordinary local verification must not modify product source. The report's final commit field is still `pending-commit`, and the latest branch commit is `bb4cc1e`; reconcile evidence and status accurately.
+
+### Scope
+
+- On the actual Windows workstation, diagnose why `agy -p` fails during session initialization. Capture sanitized CLI version, exact command, exit code, timeout, relevant logs and whether interactive Antigravity is available.
+- Consult the installed CLI's own `agy --help` and supported documentation. Do not invent flags or bypass approval controls.
+- Establish a supported non-interactive invocation that can complete a harmless bounded prompt. If none exists, document the blocker and keep unattended dispatch explicitly disabled/blocked rather than claiming it works.
+- Review the dispatch permission mode. Local VERIFY tasks must not receive broad edit permissions. Use a verified read-only/review mode if the CLI supports one; otherwise fail closed and require explicit manual approval for any edit-capable mode.
+- Add focused tests for the selected mode, timeout handling, nonzero agent exit, and the rule that a failed headless smoke test cannot be reported as a successful dispatch.
+- Verify the actual end-to-end path only if the real CLI smoke test succeeds: a controlled READY task, one Antigravity run, a fresh GitHub report/status commit tied to the requested Target SHA, then return to idle.
+- Reconcile AI_REPORT.md final HEAD, task status and actual Watcher PID/status using fresh evidence. Never copy stale PIDs.
+
+### Acceptance criteria
+
+- A real harmless `agy -p` invocation completes within a bounded timeout and returns the expected output, OR the task is BLOCKED with reproducible evidence and unattended agent dispatch is safely disabled.
+- No `--dangerously-skip-permissions` or undocumented flags.
+- LOCAL_VERIFY dispatch cannot silently run in broad `accept-edits` mode.
+- Failed agent startup/timeout is not counted as a successful dispatch or completion.
+- Any completion requires a new remote report/status commit and REVIEW/BLOCKED state tied to the requested Target SHA.
+- AI_REPORT.md contains the exact final commit SHA and current runtime evidence.
+- Commit and push only to this branch; leave main and PR merge state unchanged.
+
+### Out of scope
+
+- Product feature implementation.
+- Main merge, deployment, production changes, permission bypass, or credential changes.
