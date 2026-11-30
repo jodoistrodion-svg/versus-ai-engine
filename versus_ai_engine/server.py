@@ -243,7 +243,7 @@ async def chat_completions(req: ChatCompletionRequest):
             system_parts.append(m.content)
         elif m.role == "user":
             user_prompt = m.content
-    system_instruction = "\\n\\n".join(system_parts) if system_parts else None
+    system_instruction = "\n\n".join(system_parts) if system_parts else None
 
     preferred_slug = None
     if req.model and req.model != "auto" and req.model in PROVIDERS_MAP:
@@ -285,11 +285,11 @@ async def chat_completions(req: ChatCompletionRequest):
                             "model": "versus-auto",
                             "choices": [{"index": 0, "delta": {"content": value}, "finish_reason": None}],
                         }
-                        yield f"data: {json.dumps(frame, ensure_ascii=False)}\\n\\n"
+                        yield f"data: {json.dumps(frame, ensure_ascii=False)}\n\n"
                         continue
 
                     if kind == "error":
-                        yield f"data: {json.dumps({'error': str(value)}, ensure_ascii=False)}\\n\\n"
+                        yield f"data: {json.dumps({'error': str(value)}, ensure_ascii=False)}\n\n"
                     else:
                         result = value
                         text = result.get("text", "")
@@ -310,8 +310,8 @@ async def chat_completions(req: ChatCompletionRequest):
                                 "attempted": result.get("attempted", []),
                             },
                         }
-                        yield f"data: {json.dumps(frame, ensure_ascii=False)}\\n\\n"
-                    yield "data: [DONE]\\n\\n"
+                        yield f"data: {json.dumps(frame, ensure_ascii=False)}\n\n"
+                    yield "data: [DONE]\n\n"
                     break
             finally:
                 if not producer.done():
