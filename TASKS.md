@@ -144,7 +144,7 @@ For each dispatched task:
 
 ## VAI-002 — Enforce trusted Electron IPC sender and frame validation
 
-**Status:** READY  
+**Status:** REVIEW  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Executor:** `ANTIGRAVITY_LOCAL_VERIFY`  
 **Dispatch:** `MANUAL_BOOTSTRAP`  
