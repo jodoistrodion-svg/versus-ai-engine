@@ -1,6 +1,7 @@
 package federation
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -64,7 +65,7 @@ func TestChatCompletionStreamForwardsSSEImmediatelyAndReturnsMetadata(t *testing
 
 	client := NewClient(server.URL, "stream-test-secret", 5*time.Second)
 	var received []string
-	result, err := client.ChatCompletionStream(nil, &versusv1.ChatCompletionRequest{
+	result, err := client.ChatCompletionStream(context.Background(), &versusv1.ChatCompletionRequest{
 		Model: "auto",
 		Messages: []*versusv1.ChatMessage{{Role: "user", Content: "test"}},
 	}, func(delta string) error {
