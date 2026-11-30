@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: versus-postgres
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      - POSTGRES_USER=versus
+      - POSTGRES_PASSWORD=${VERSUS_PG_PASSWORD:?set VERSUS_PG_PASSWORD}
+      - POSTGRES_DB=versus_cloud
+    volumes:
+      - versus_pgdata:/var/lib/postgresql/data
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  searxng:
+    image: searxng/searxng:latest
+    container_name: versus-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8899:8080"
+    environment:
+      - SEARXNG_BASE_URL=http://127.0.0.1:8899/
+      - SEARXNG_SECRET=${SEARXNG_SECRET:-change-me-in-phase7-vps-env}
+    volumes:
+      - ../searxng/settings.yml:/etc/searxng/settings.yml:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    mem_limit: 384m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  versus_pgdata:

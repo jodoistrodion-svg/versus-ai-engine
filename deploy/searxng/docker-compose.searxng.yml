@@ -1,0 +1,24 @@
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: versus-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8899:8080"
+    environment:
+      - SEARXNG_BASE_URL=http://127.0.0.1:8899/
+      - SEARXNG_SECRET=${SEARXNG_SECRET:-change-me-in-phase7-vps-env}
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

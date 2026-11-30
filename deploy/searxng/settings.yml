@@ -1,0 +1,47 @@
+use_default_settings: true
+
+general:
+  debug: false
+  instance_name: "Versus AI Unrestricted Search"
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "all"
+  formats:
+    - html
+    - json
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  secret_key: "${SEARXNG_SECRET:-change-me-in-phase7-vps-env}"
+  limiter: false
+  image_proxy: false
+  method: "GET"
+
+ui:
+  static_use_hash: true
+
+engines:
+  - name: duckduckgo
+    engine: duckduckgo
+    disabled: false
+  - name: google
+    engine: google
+    disabled: false
+  - name: brave
+    engine: brave
+    disabled: false
+  - name: bing
+    engine: bing
+    disabled: false
+  - name: wikipedia
+    engine: wikipedia
+    disabled: false
+  - name: github
+    engine: github
+    disabled: false
+  - name: stackoverflow
+    engine: stackoverflow
+    disabled: false

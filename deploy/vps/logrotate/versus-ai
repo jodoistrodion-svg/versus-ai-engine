@@ -1,0 +1,10 @@
+/var/log/versus-ai/*.log {
+    daily
+    rotate 7
+    maxsize 20M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

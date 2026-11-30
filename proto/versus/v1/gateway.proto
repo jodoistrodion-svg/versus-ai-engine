@@ -1,0 +1,162 @@
+syntax = "proto3";
+
+package versus.v1;
+
+option go_package = "github.com/versus-ai/versus/gen/go/versus/v1;versusv1";
+
+import "versus/v1/common.proto";
+
+service CloudGatewayService {
+  // Gateway + internal Python LLM Federation health
+  rpc Health(HealthRequest) returns (GatewayHealthResponse);
+
+  // LLM Federation read & chat streaming (proxied to localhost Python federation)
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+  rpc StreamChatCompletion(ChatCompletionRequest) returns (stream ChatCompletionChunk);
+
+  // Phase 5: Unrestricted Cascading Web Search
+  rpc WebSearch(WebSearchRequest) returns (WebSearchResponse);
+
+  // Phase 6: Multi-user Auth, Google OAuth 2.0 + PKCE, JWT & Refresh Sessions
+  rpc ExchangeOAuthCode(ExchangeOAuthCodeRequest) returns (AuthTokenPair);
+  rpc RefreshSession(RefreshSessionRequest) returns (AuthTokenPair);
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+  rpc GetCurrentUser(GetCurrentUserRequest) returns (UserProfile);
+
+  // Phase 6: Cloud Workspace/Chat Sync
+  rpc SyncMessages(SyncMessagesRequest) returns (SyncMessagesResponse);
+}
+
+message GatewayHealthResponse {
+  string service = 1;
+  string version = 2;
+  string status = 3;
+  int64 uptime_seconds = 4;
+  bool federation_healthy = 5;
+  int32 federation_total_providers = 6;
+  string federation_status = 7;
+}
+
+message ListProvidersRequest {}
+
+message ListProvidersResponse {
+  int32 total = 1;
+  repeated ProviderSummary providers = 2;
+}
+
+message ListModelsRequest {}
+
+message ModelDescriptor {
+  string id = 1;
+  string owned_by = 2;
+  string object = 3;
+}
+
+message ListModelsResponse {
+  repeated ModelDescriptor models = 1;
+}
+
+message ChatCompletionRequest {
+  string model = 1;
+  repeated ChatMessage messages = 2;
+  double temperature = 3;
+  int32 max_tokens = 4;
+  string client_env = 5;
+  string session_id = 6;
+  repeated RagChunk rag_context = 7;
+}
+
+message ChatCompletionChunk {
+  string request_id = 1;
+  string model = 2;
+  string provider_slug = 3;
+  string delta_content = 4;
+  string finish_reason = 5;
+  bool done = 6;
+  int32 prompt_tokens = 7;
+  int32 completion_tokens = 8;
+}
+
+message WebSearchRequest {
+  string query = 1;
+  int32 max_results = 2;
+  repeated string engines = 3;
+  string language = 4;
+}
+
+message WebSearchResult {
+  string title = 1;
+  string url = 2;
+  string snippet = 3;
+  string engine = 4;
+  string published_at = 5;
+}
+
+message WebSearchResponse {
+  string query = 1;
+  string provider_used = 2;
+  repeated WebSearchResult results = 3;
+  int64 duration_ms = 4;
+}
+
+message ExchangeOAuthCodeRequest {
+  string provider = 1;
+  string code = 2;
+  string code_verifier = 3;
+  string redirect_uri = 4;
+  string device_name = 5;
+}
+
+message RefreshSessionRequest {
+  string refresh_token = 1;
+}
+
+message RevokeSessionRequest {
+  string refresh_token = 1;
+  bool revoke_all = 2;
+}
+
+message RevokeSessionResponse {
+  bool revoked = 1;
+}
+
+message GetCurrentUserRequest {}
+
+message UserProfile {
+  string id = 1;
+  string email = 2;
+  string display_name = 3;
+  string avatar_url = 4;
+  string role = 5;
+  int64 daily_token_quota = 6;
+  int64 daily_tokens_used = 7;
+}
+
+message AuthTokenPair {
+  string access_token = 1;
+  string refresh_token = 2;
+  int64 access_expires_at_unix = 3;
+  int64 refresh_expires_at_unix = 4;
+  UserProfile user = 5;
+}
+
+message SyncMessageRecord {
+  string id = 1;
+  string session_id = 2;
+  string role = 3;
+  string content = 4;
+  string model = 5;
+  int64 created_at_unix = 6;
+}
+
+message SyncMessagesRequest {
+  string session_id = 1;
+  int64 since_unix = 2;
+  repeated SyncMessageRecord push_messages = 3;
+}
+
+message SyncMessagesResponse {
+  repeated SyncMessageRecord messages = 1;
+  int64 server_time_unix = 2;
+}

@@ -1,0 +1,460 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #090a0b;
+  color: #e2e8f0;
+  overflow: hidden;
+}
+
+.glass-card {
+  background: rgba(18, 22, 28, 0.4);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 25px 60px -15px rgba(0, 0, 0, 0.7),
+    inset 0 1px 1px rgba(255, 255, 255, 0.1);
+}
+
+.glass-input {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  color: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.glass-input:focus {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(212, 236, 152, 0.6);
+  outline: none;
+  box-shadow: 0 0 15px rgba(212, 236, 152, 0.2);
+}
+
+.video-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.custom-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Sidebar Container: 15-20% transparent, rounded like input pill */
+.sidebar-container {
+  width: 260px;
+  min-width: 260px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 28px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  transition:
+    width 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    min-width 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    padding 0.3s ease,
+    margin 0.3s ease,
+    opacity 0.25s ease;
+  overflow: hidden;
+}
+
+.sidebar-container.collapsed {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Floating Input Bar */
+.chat-input-pill {
+  background: rgba(33, 33, 33, 0.45);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6);
+  border-radius: 9999px;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.chat-input-pill:focus-within {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(33, 33, 33, 0.55);
+}
+
+/* ---------------- GOO MENU MOTION STYLES ---------------- */
+.goo-menu-wrap {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  z-index: 35;
+}
+
+.goo-layer,
+.goo-ui {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.goo-layer {
+  filter: url(#goo);
+  z-index: 25;
+}
+
+.goo-ui {
+  z-index: 36;
+}
+
+.goo-anchor-blob {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: #242424;
+  pointer-events: none;
+}
+
+.goo-blob {
+  position: absolute;
+  left: -18px;
+  top: -18px;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  background: #242424;
+  will-change: transform;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
+
+.goo-btn {
+  position: absolute;
+  left: -18px;
+  top: -18px;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  background: transparent;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  outline: none;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.2s ease;
+}
+
+.goo-btn svg {
+  width: 17px;
+  height: 17px;
+  transition:
+    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+    color 0.2s ease;
+}
+
+.goo-btn.open {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+.goo-btn:hover svg {
+  transform: scale(1.2);
+  color: #d4ec98;
+}
+
+.goo-tip {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  background: rgba(18, 18, 18, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.goo-btn:hover .goo-tip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.goo-floating-toast {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  background: rgba(24, 24, 24, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #d4ec98;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 40;
+}
+
+.goo-floating-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ---------------- GOO THINKING MOTION STYLES ---------------- */
+.bubble-think {
+  position: relative;
+  width: 68px;
+  height: 38px;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    width 0.3s ease,
+    height 0.3s ease;
+}
+
+.goo-think {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 68px;
+  height: 38px;
+  filter: url(#dotgoo);
+}
+
+.goo-think i {
+  position: absolute;
+  top: 14.5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d4ec98;
+  will-change: transform;
+  transition:
+    transform 0.25s ease,
+    opacity 0.25s ease;
+}
+
+.goo-think i:nth-child(1) {
+  left: 18px;
+}
+.goo-think i:nth-child(2) {
+  left: 30px;
+}
+.goo-think i:nth-child(3) {
+  left: 42px;
+}
+
+@keyframes dotHop1 {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-7px) scale(1.15, 0.9);
+  }
+  50% {
+    transform: translateY(0) scale(0.95, 1.05);
+  }
+}
+
+@keyframes dotHop2 {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-7px) scale(1.15, 0.9);
+  }
+  50% {
+    transform: translateY(0) scale(0.95, 1.05);
+  }
+}
+
+@keyframes dotHop3 {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-7px) scale(1.15, 0.9);
+  }
+  50% {
+    transform: translateY(0) scale(0.95, 1.05);
+  }
+}
+
+.hopping i:nth-child(1) {
+  animation: dotHop1 1.1s infinite 0s ease-in-out;
+}
+.hopping i:nth-child(2) {
+  animation: dotHop2 1.1s infinite 0.18s ease-in-out;
+}
+.hopping i:nth-child(3) {
+  animation: dotHop3 1.1s infinite 0.36s ease-in-out;
+}
+
+.merging i {
+  left: 30px !important;
+  animation: none !important;
+  transform: scale(1.3) !important;
+  opacity: 0.9;
+}
+
+.sinking i {
+  transform: scale(0) !important;
+  opacity: 0 !important;
+  transition: all 0.25s ease-out;
+}
+
+/* Password Strength widget styles */
+.bars {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  width: 100%;
+}
+.bars i {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.bars i b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: 3px;
+  transition:
+    width 0.25s ease,
+    background 0.25s ease;
+}
+.pw-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11px;
+}
+.pw-word {
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+.pw-rules {
+  color: #828282;
+  font-size: 11px;
+}
+
+/* Mobile Drawer & Responsiveness */
+@media (max-width: 768px) {
+  .sidebar-container {
+    position: fixed !important;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60 !important;
+    width: 280px !important;
+    border-radius: 0 24px 24px 0 !important;
+    background: rgba(18, 18, 18, 0.96) !important;
+    backdrop-filter: blur(28px) !important;
+    -webkit-backdrop-filter: blur(28px) !important;
+    box-shadow: 20px 0 60px rgba(0, 0, 0, 0.85) !important;
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+  .sidebar-container.mobile-open {
+    transform: translateX(0) !important;
+  }
+}

@@ -1,0 +1,20 @@
+[Unit]
+Description=Versus AI Internal Python LLM Federation (Localhost Only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/versus_ai
+EnvironmentFile=/opt/versus_ai/.env
+ExecStart=/opt/versus_ai/venv/bin/python -m uvicorn versus_ai_engine.server:app --host 127.0.0.1 --port 8888 --log-level warning
+Restart=always
+RestartSec=3
+MemoryMax=900M
+LimitNOFILE=65536
+StandardOutput=append:/var/log/versus-ai/federation.log
+StandardError=append:/var/log/versus-ai/federation.log
+
+[Install]
+WantedBy=multi-user.target

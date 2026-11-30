@@ -1,13 +1,29 @@
 services:
   - type: web
-    name: versus-ai-engine
-    env: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: python -m versus_ai_engine.run
+    name: versus-mesh
+    runtime: docker
     plan: free
-    autoDeploy: true
+    healthCheckPath: /health
     envVars:
-      - key: PORT
-        value: 10000
-      - key: ROLE
+      - key: BOT_ROLE
         value: cloud
+      - key: BROWSER_ENABLED
+        value: "false"
+      - key: LOCAL_CLI_ENABLED
+        value: "false"
+      - key: POLLINATIONS_ENABLED
+        value: "true"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: BRIDGE_SECRET
+        generateValue: true
+      - key: ALLOWED_USER_IDS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ZHIPU_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

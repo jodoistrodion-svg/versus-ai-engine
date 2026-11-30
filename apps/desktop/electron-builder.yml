@@ -1,0 +1,42 @@
+appId: com.versusai.desktop
+productName: Versus AI
+copyright: Copyright © 2026 Versus AI
+asar: true
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: ../../bin/local-agent.exe
+    to: bin/local-agent.exe
+  - from: resources/icon.ico
+    to: icon.ico
+  - from: resources/icon.png
+    to: icon.png
+win:
+  icon: resources/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  signExecutable: false
+  signAndEditExecutable: true
+nsis:
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Versus AI
+  differentialPackage: true
+publish:
+  - provider: generic
+    url: https://versus69.duckdns.org/updates
+  - provider: github
+    owner: versus-ai
+    repo: versus-desktop
+    releaseType: release

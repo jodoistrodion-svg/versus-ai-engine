@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity AI Hub — Локальная консоль управления</title>
+  <style>
+    :root {
+      --bg-base: #0d0f12;
+      --bg-surface: #14171c;
+      --bg-elevated: #1b1f26;
+      --border: #262b35;
+      --border-strong: #363d4a;
+      --text-primary: #eef1f6;
+      --text-secondary: #9aa3b2;
+      --text-muted: #687282;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --status-ok: #10b981;
+      --status-bridge: #f59e0b;
+      --status-off: #64748b;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .input {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+      width: 320px;
+    }
+
+    .btn {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    th {
+      color: var(--text-secondary);
+      font-weight: 600;
+      background: var(--bg-elevated);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ok { color: var(--status-ok); }
+    .bridge { color: var(--status-bridge); }
+    .off { color: var(--status-off); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Antigravity AI Hub — Инженерная консоль</h1>
+        <div class="sub">Прямой мониторинг API-шлюза и локального воркера</div>
+      </div>
+      <div class="toolbar">
+        <input type="text" class="input" id="apiBase" value="https://antigravity-ai-hub-bot.onrender.com" />
+        <button type="button" class="btn btn-primary" onclick="refresh()">Синхронизировать</button>
+      </div>
+    </header>
+
+    <div id="summary" class="sub mono">Ожидание синхронизации...</div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Провайдер</th>
+          <th>Модель</th>
+          <th>Категория</th>
+          <th>Статус</th>
+          <th>Действие</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="6">Загрузка...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    async function refresh() {
+      const base = document.getElementById("apiBase").value.replace(/\/+$/, "");
+      const summary = document.getElementById("summary");
+      const tbody = document.getElementById("rows");
+      try {
+        const res = await fetch(`${base}/api/status`);
+        const data = await res.json();
+        summary.textContent = `Режим: ${data.active_provider || "auto"} | Доступно: ${data.available_count}/${data.total_count || data.providers.length} | Мост ПК: ${data.laptop_worker_online ? "ONLINE" : "OFFLINE"}`;
+        tbody.innerHTML = (data.providers || []).map(p => {
+          const st = p.local_direct ? '<span class="ok mono">ПРЯМОЙ</span>' : (p.is_available ? '<span class="bridge mono">МОСТ ПК</span>' : '<span class="off mono">НЕТ КЛЮЧА</span>');
+          return `
+            <tr>
+              <td class="mono">${p.id}</td>
+              <td>${p.name}</td>
+              <td class="mono">${p.default_model}</td>
+              <td class="mono">${p.kind}</td>
+              <td>${st}</td>
+              <td><button class="btn" onclick="selectProv('${base}', '${p.id}')">Сделать активным</button></td>
+            </tr>
+          `;
+        }).join("");
+      } catch (e) {
+        summary.textContent = `Ошибка подключения к ${base}: ${e.message}`;
+      }
+    }
+
+    async function selectProv(base, pid) {
+      await fetch(`${base}/api/select-provider`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider_id: pid }),
+      });
+      await refresh();
+    }
+
+    refresh();
+  </script>
+</body>
+</html>

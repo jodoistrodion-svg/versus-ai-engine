@@ -1,32 +1,38 @@
-# Environment variables & API keys
 .env
-*.env
-*.env.*
 *.session
 *.session-journal
-
-# Secrets & Tokens
-*token*
-*secret*
-*key*
-!*registry.py
-
-# Python cache & artifacts
 __pycache__/
-*.py[cod]
-*$py.class
-*.so
+*.pyc
 .pytest_cache/
-.coverage
-htmlcov/
+venv/
+.venv/
+chrome_profile/
+chrome_cdp_profiles/
+data/
+*.db-shm
+*.db-wal
+logs/
+*.log
 
-# PyInstaller & builds
+# Electron & Node
+node_modules/
+desktop_electron/node_modules/
+desktop_electron/dist_electron/
+package-lock.json
+desktop_electron/package-lock.json
+
+# PyInstaller & Python Builds
 build/
 dist/
+bin/
+dist_electron/
+packages/proto-ts/dist/
+packages/proto-ts/dist-test/
+packages/proto-ts/node_modules/
+apps/desktop/node_modules/
+apps/desktop/out/
+apps/desktop/dist/
+apps/desktop/dist-test/
 *.spec
-*.manifest
-
-# OS metadata
-.DS_Store
-Thumbs.db
-*.log
+!VersusDesktop.spec
+!versus_ai_engine/VersusDesktop.spec

@@ -1,0 +1,42 @@
+{
+  "name": "@versus/desktop",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Versus AI v3 Electron + React + TypeScript + Vite Desktop Shell",
+  "author": "Versus AI",
+  "homepage": "https://versus69.duckdns.org",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test:integration": "tsc -p tsconfig.test.json && node dist-test/tests/supervisor_and_security.test.js",
+    "test:electron-smoke": "electron ./out/main/index.js --smoke-test",
+    "test:electron-updater": "electron ./out/main/index.js --updater-test",
+    "package:dir": "npm run build && electron-builder --win --dir --config electron-builder.yml --publish never",
+    "dist:win": "npm run build && electron-builder --win nsis --config electron-builder.yml --publish never"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.13.4",
+    "@versus/proto-ts": "file:../../packages/proto-ts",
+    "electron-updater": "^6.8.11",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "ws": "^8.18.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.18.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.21",
+    "electron": "^40.0.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^3.1.0",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.8.3",
+    "vite": "^6.2.0"
+  }
+}

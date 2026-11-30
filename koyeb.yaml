@@ -1,18 +1,26 @@
-name: versus-ai-engine
+name: antigravity-ai-hub-bot
 services:
-  - name: versus-app
-    git:
-      repository: github.com/user/versus-ai-engine
-      branch: main
-    build:
+  - name: bot
+    type: web
+    docker:
       dockerfile: Dockerfile
-    instance:
-      type: free
+    instance_type: free
     ports:
       - port: 8000
-        path: /
+        protocol: http
+    routes:
+      - path: /
+        port: 8000
+    health_checks:
+      - http:
+          path: /health
+          port: 8000
     env:
-      - key: PORT
-        value: "8000"
-      - key: ROLE
-        value: "cloud"
+      - key: BOT_ROLE
+        value: cloud
+      - key: BROWSER_ENABLED
+        value: "false"
+      - key: LOCAL_CLI_ENABLED
+        value: "false"
+      - key: POLLINATIONS_ENABLED
+        value: "true"

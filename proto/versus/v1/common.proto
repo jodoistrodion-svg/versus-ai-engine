@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package versus.v1;
+
+option go_package = "github.com/versus-ai/versus/gen/go/versus/v1;versusv1";
+
+message HealthRequest {}
+
+message HealthResponse {
+  string service = 1;
+  string version = 2;
+  string status = 3;
+  int64 uptime_seconds = 4;
+  map<string, string> metadata = 5;
+}
+
+message Workspace {
+  string id = 1;
+  string name = 2;
+  string root_path = 3;
+  bool rag_enabled = 4;
+  int64 created_at_unix = 5;
+  int64 updated_at_unix = 6;
+}
+
+enum ToolKind {
+  TOOL_KIND_UNSPECIFIED = 0;
+  TOOL_KIND_FS_READ = 1;
+  TOOL_KIND_FS_WRITE = 2;
+  TOOL_KIND_FS_DELETE = 3;
+  TOOL_KIND_SHELL_EXEC = 4;
+  TOOL_KIND_BROWSER_NAVIGATE = 5;
+  TOOL_KIND_BROWSER_ACTION = 6;
+  TOOL_KIND_WEB_SEARCH = 7;
+  TOOL_KIND_NETWORK_REQUEST = 8;
+}
+
+enum PermissionDecisionKind {
+  PERMISSION_DECISION_KIND_UNSPECIFIED = 0;
+  PERMISSION_DECISION_KIND_ALLOW_ONCE = 1;
+  PERMISSION_DECISION_KIND_ALLOW_SESSION = 2;
+  PERMISSION_DECISION_KIND_DENY = 3;
+}
+
+message AuditEvent {
+  string id = 1;
+  int64 timestamp_unix = 2;
+  string workspace_id = 3;
+  string session_id = 4;
+  ToolKind tool_kind = 5;
+  string target = 6;
+  string payload_json = 7;
+  PermissionDecisionKind decision = 8;
+  string outcome = 9;
+  string error_message = 10;
+  int64 duration_ms = 11;
+}
+
+message ChatMessage {
+  string role = 1;
+  string content = 2;
+  string name = 3;
+}
+
+message ProviderSummary {
+  int32 id = 1;
+  string slug = 2;
+  string name = 3;
+  string tier = 4;
+  string protocol = 5;
+  string default_model = 6;
+  bool has_key = 7;
+  string circuit_state = 8;
+  int32 failures = 9;
+  int32 successes = 10;
+}
+
+message RagChunk {
+  string chunk_id = 1;
+  string workspace_id = 2;
+  string file_path = 3;
+  int32 start_line = 4;
+  int32 end_line = 5;
+  string symbol_name = 6;
+  string language = 7;
+  string content = 8;
+  double score = 9;
+  double bm25_score = 10;
+  double vector_score = 11;
+}

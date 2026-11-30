@@ -1,0 +1,20 @@
+[Unit]
+Description=Versus AI Go Cloud Gateway (Auth, PostgreSQL Sync, Search & Edge Proxy)
+After=network-online.target versus-federation.service
+Wants=network-online.target versus-federation.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/versus_ai
+EnvironmentFile=/opt/versus_ai/.env
+ExecStart=/opt/versus_ai/bin/cloud-gateway-linux-amd64 --grpc-addr 127.0.0.1:50061 --http-addr 127.0.0.1:50062 --federation-url http://127.0.0.1:8888 --searxng-url http://127.0.0.1:8899
+Restart=always
+RestartSec=3
+MemoryMax=512M
+LimitNOFILE=65536
+StandardOutput=append:/var/log/versus-ai/gateway.log
+StandardError=append:/var/log/versus-ai/gateway.log
+
+[Install]
+WantedBy=multi-user.target
