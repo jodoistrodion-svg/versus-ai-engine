@@ -12,6 +12,51 @@ This file is the shared work queue. The technical lead creates and prioritizes t
 
 ---
 
+## VAI-008 — Repair Windows installation of the local proto-ts package
+
+**Status:** READY  
+**Branch:** `work/agent-coordination-and-oauth-hardening`  
+**Executor:** `ANTIGRAVITY_LOCAL_VERIFY`  
+**Dispatch:** `MANUAL_BOOTSTRAP`  
+**Target SHA:** `bbd109cab6415e7141f5598135062049309c8910`  
+**Technical owner:** Versus  
+**Priority:** P0 — Desktop build blocker
+
+### Context
+
+The previous Windows diagnostic proved that `packages/proto-ts/package.json` and its built `dist/index.js` / `dist/index.d.ts` are present, but `apps/desktop/node_modules/@versus/proto-ts/package.json` is missing. The installed package path is inconsistent across C: and D: junction targets. Node resolution, `npm ls` and TypeScript resolution therefore fail before the desktop can typecheck.
+
+Versus added `apps/desktop/.npmrc` with `install-links=true`. npm documents that this makes `file:` dependencies install as packed regular packages instead of symlinks, avoiding dependence on a stale Windows junction target.
+
+### Authorized local verification
+
+1. Confirm branch and clean worktree; sync exactly to Target SHA. Do not overwrite unrelated local work.
+2. Read `apps/desktop/.npmrc` and confirm npm resolves `install-links=true` from the desktop project directory.
+3. From `apps/desktop`, run `npm install` to repair the installed dependency using the committed project config. Do not delete the entire `node_modules`, change drive mappings, or alter source files. If npm reports that a lockfile is missing or requires a controlled update, capture the exact output and stop before committing lockfile changes.
+4. Confirm `apps/desktop/node_modules/@versus/proto-ts/package.json` exists and contains the expected package name, main and types entries.
+5. Run `npm ls @versus/proto-ts`, `node -p "require.resolve('@versus/proto-ts')"`, and `npm run typecheck` from `apps/desktop`.
+6. Run `npm run test:ipc-security` from `apps/desktop`.
+7. If typecheck passes, run `npm run build` from `apps/desktop`. Do not attempt packaging or deployment in this task.
+
+### Acceptance criteria
+
+- npm installs the local file dependency as a regular package, not a junction/symlink.
+- Package metadata and built declarations are resolvable from the desktop project.
+- `npm ls`, `require.resolve`, desktop typecheck and IPC security tests pass.
+- Desktop production build passes if typecheck succeeds.
+- No product source changes are made locally.
+- Report exact commands, exit codes, resulting package path/type, toolchain versions and tested SHA in `AI_REPORT.md`.
+- Set VAI-008 to REVIEW or BLOCKED. Do not mark DONE.
+
+### Safety / out of scope
+
+- Do not delete or recreate the whole `node_modules` directory.
+- Do not change junctions, drive mappings, credentials or environment-wide npm configuration.
+- Do not edit product source, package manifests or lockfiles locally.
+- Do not merge, deploy, modify `main` or change production.
+
+---
+
 ## VAI-001 — Harden and verify desktop OAuth callback binding
 
 **Status:** REVIEW  
