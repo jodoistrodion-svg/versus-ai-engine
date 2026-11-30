@@ -63,7 +63,7 @@ Versus added `apps/desktop/.npmrc` with `install-links=true`. npm documents that
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Executor:** `ANTIGRAVITY_LOCAL_VERIFY`  
 **Dispatch:** `MANUAL_BOOTSTRAP`  
-**Target SHA:** `13c210cfa9ddfcfe58c59d4dd83bc3184564f865`  
+**Target SHA:** `8fe004eabbb29b1155791c8793eec0bf19a19be9`  
 **Technical owner:** Versus  
 **Priority:** P0 — first real desktop runtime gate
 
