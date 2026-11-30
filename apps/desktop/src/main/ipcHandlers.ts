@@ -87,35 +87,45 @@ export async function completeOAuthCodeExchange(
   }
 ): Promise<AuthStatusDTO> {
   const code = assertNonEmptyString(input?.code, 'code');
-  let verifier = (input?.codeVerifier || '').trim();
-  let redirectUri = (input?.redirectUri || '').trim();
 
-  if (!verifier) {
-    const storedState = await supervisor.getSecret(AUTH_SECRET_NS, 'oauth_state');
-    if (storedState.found && storedState.value) {
-      const providedState = (input?.state || '').trim();
-      if (!providedState || providedState !== storedState.value) {
-        throw new Error('OAuth CSRF state mismatch');
-      }
-    }
-    const storedVerifier = await supervisor.getSecret(AUTH_SECRET_NS, 'pkce_verifier');
-    if (!storedVerifier.found || !storedVerifier.value) {
-      throw new Error('Missing PKCE code_verifier in OS Keychain/DPAPI Vault');
-    }
-    verifier = storedVerifier.value;
+  // State, PKCE verifier and redirect URI are created together by AUTH_START_OAUTH.
+  // None may be supplied or bypassed by the renderer/deep-link callback.
+  const [storedState, storedVerifier, storedRedirect] = await Promise.all([
+    supervisor.getSecret(AUTH_SECRET_NS, 'oauth_state'),
+    supervisor.getSecret(AUTH_SECRET_NS, 'pkce_verifier'),
+    supervisor.getSecret(AUTH_SECRET_NS, 'redirect_uri')
+  ]);
+
+  if (!storedState.found || !storedState.value) {
+    throw new Error('Missing OAuth CSRF state in OS Keychain/DPAPI Vault');
+  }
+  const providedState = (input?.state || '').trim();
+  const expectedStateBytes = Buffer.from(storedState.value, 'utf8');
+  const providedStateBytes = Buffer.from(providedState, 'utf8');
+  if (
+    expectedStateBytes.length !== providedStateBytes.length ||
+    !crypto.timingSafeEqual(expectedStateBytes, providedStateBytes)
+  ) {
+    throw new Error('OAuth CSRF state mismatch');
   }
 
-  if (!redirectUri) {
-    const storedRedir = await supervisor.getSecret(AUTH_SECRET_NS, 'redirect_uri');
-    if (storedRedir.found && storedRedir.value) {
-      redirectUri = storedRedir.value;
-    } else {
-      const publicGatewayHttp = (process.env.VERSUS_PUBLIC_URL || DEFAULT_VPS_PUBLIC_URL).trim().replace(/\/+$/, '');
-      if (publicGatewayHttp) {
-        redirectUri = `${publicGatewayHttp}/auth/google/callback`;
-      }
-    }
+  if (!storedVerifier.found || !storedVerifier.value) {
+    throw new Error('Missing PKCE code_verifier in OS Keychain/DPAPI Vault');
   }
+  const suppliedVerifier = (input?.codeVerifier || '').trim();
+  if (suppliedVerifier && suppliedVerifier !== storedVerifier.value) {
+    throw new Error('OAuth PKCE verifier mismatch');
+  }
+  const verifier = storedVerifier.value;
+
+  if (!storedRedirect.found || !storedRedirect.value) {
+    throw new Error('Missing OAuth redirect URI in OS Keychain/DPAPI Vault');
+  }
+  const suppliedRedirect = (input?.redirectUri || '').trim();
+  if (suppliedRedirect && suppliedRedirect !== storedRedirect.value) {
+    throw new Error('OAuth redirect URI mismatch');
+  }
+  const redirectUri = storedRedirect.value;
 
   await supervisor.deleteSecret(AUTH_SECRET_NS, 'pkce_verifier').catch(() => {});
   await supervisor.deleteSecret(AUTH_SECRET_NS, 'oauth_state').catch(() => {});
