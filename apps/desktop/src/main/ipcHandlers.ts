@@ -473,10 +473,32 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     IPC_CHANNELS.SYNC_MESSAGES,
     (_e, input: { sessionId?: string; sinceUnix?: number; pushMessages?: SyncMessageDTO[] }) => {
       const sessionId = typeof input?.sessionId === 'string' ? input.sessionId.trim() : '';
+      const pushMessages = input?.pushMessages ?? [];
+      if (!Array.isArray(pushMessages) || pushMessages.length > 500) {
+        throw new Error('pushMessages must be an array with at most 500 records');
+      }
+      if (pushMessages.length > 0 && !sessionId) {
+        throw new Error('sessionId is required when pushing chat messages');
+      }
+      for (const message of pushMessages) {
+        if (
+          !message ||
+          typeof message.id !== 'string' ||
+          !message.id.trim() ||
+          message.id.length > 256 ||
+          message.sessionId !== sessionId ||
+          (message.role !== 'user' && message.role !== 'assistant') ||
+          typeof message.content !== 'string' ||
+          message.content.length > 1_000_000 ||
+          !Number.isFinite(message.createdAtUnix)
+        ) {
+          throw new Error('Invalid chat message record');
+        }
+      }
       return gateway.syncMessages({
         sessionId,
         sinceUnix: input?.sinceUnix ?? 0,
-        pushMessages: input?.pushMessages ?? []
+        pushMessages
       });
     }
   );
