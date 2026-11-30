@@ -300,6 +300,21 @@ func TestCloudGatewayIntegrationWithLivePythonFederation(t *testing.T) {
 	if err != nil || len(aliceSync.GetMessages()) == 0 {
 		t.Fatalf("Alice SyncMessages failed: err=%v resp=%+v", err, aliceSync)
 	}
+	// An empty session ID is the authenticated user's chat-history listing operation.
+	aliceHistory, err := client.SyncMessages(aliceCtx, &versusv1.SyncMessagesRequest{})
+	if err != nil {
+		t.Fatalf("Alice all-session SyncMessages failed: %v", err)
+	}
+	foundInHistory := false
+	for _, message := range aliceHistory.GetMessages() {
+		if message.GetId() == msgID && message.GetSessionId() == "alice-private" {
+			foundInHistory = true
+			break
+		}
+	}
+	if !foundInHistory {
+		t.Fatalf("Alice all-session history omitted message %q: %+v", msgID, aliceHistory.GetMessages())
+	}
 	bobSync, err := client.SyncMessages(bobCtx, &versusv1.SyncMessagesRequest{
 		SessionId: "alice-private",
 	})
