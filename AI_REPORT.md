@@ -1,71 +1,34 @@
 # Antigravity Execution Report
 
-- **Task ID / title:** `VAI-002` — Enforce trusted Electron IPC sender and frame validation
+- **Task ID / title:** `VAI-008` — Repair Windows installation of the local proto-ts package
 - **Branch:** `work/agent-coordination-and-oauth-hardening`
-- **Tested HEAD:** `1273a62496e3c0f86bee9621c9e6da232b92a1a8`
-- **Target code SHA:** `8242b4370f76b465bbbb5787a73bdfd8f38a3415`
+- **Checked HEAD:** `6c3e1222c34301c2a960c96e1ed0dbf25fdc7d3a`
+- **Fix Commit SHA:** `bbd109cab6415e7141f5598135062049309c8910`
 - **Environment:**
   - OS: `Майкрософт Windows 11 Pro 10.0.26200`
   - Node.js: `v24.20.0`
   - npm: `11.19.0`
+  - TypeScript: `Version 5.9.3`
 - **Files changed:**
-  - `TASKS.md` — updated `VAI-002` status from `READY` to `REVIEW`.
-  - `AI_REPORT.md` — recorded exact verification results.
-  - *(No product source code, configuration, or dependency files were modified.)*
+  - `TASKS.md` — updated `VAI-008` status from `READY` to `REVIEW`.
+  - `AI_REPORT.md` — recorded `VAI-008` verification results.
+  - *(No source code, `package.json`, or lockfiles were modified.)*
 
-- **Checks:**
-  1. `npm run test:ipc-security` (in `apps/desktop`) — **PASS** (exit code `0`)
-     - Output: `PASS: trusted IPC sender/frame and dev/packaged renderer URL checks`
-  2. `npm run typecheck` (in `apps/desktop`) — **FAIL** (exit code `2`)
-     - Exact errors:
-```text
-src/main/agentSupervisor.ts(12,8): error TS2307: Cannot find module '@versus/proto-ts' or its corresponding type declarations.
-src/main/agentSupervisor.ts(347,40): error TS7006: Parameter 'w' implicitly has an 'any' type.
-src/main/agentSupervisor.ts(428,36): error TS7006: Parameter 'e' implicitly has an 'any' type.
-src/main/agentSupervisor.ts(594,39): error TS7006: Parameter 'c' implicitly has an 'any' type.
-src/main/gatewayClient.ts(8,8): error TS2307: Cannot find module '@versus/proto-ts' or its corresponding type declarations.
-src/main/gatewayClient.ts(367,43): error TS7006: Parameter 'm' implicitly has an 'any' type.
-src/main/gatewayClient.ts(387,45): error TS7006: Parameter 'p' implicitly has an 'any' type.
-src/main/gatewayClient.ts(408,36): error TS7006: Parameter 'm' implicitly has an 'any' type.
-src/main/gatewayClient.ts(499,41): error TS7006: Parameter 'r' implicitly has an 'any' type.
-```
-  3. `npm run build` (in `packages/proto-ts`) — **PASS** (exit code `0`)
-  4. `npm run typecheck` (in `apps/desktop`, repeated after building `packages/proto-ts`) — **FAIL** (exit code `1`)
-     - Exact errors: identical `TS2307: Cannot find module '@versus/proto-ts' or its corresponding type declarations.` in `src/main/agentSupervisor.ts(12,8)` and `src/main/gatewayClient.ts(8,8)` plus the same cascading `TS7006` errors (zero errors in `ipcSecurity.ts`, `ipcHandlers.ts`, `index.ts`, or `ipc_security.test.ts`).
-  5. `npm run build` (in `apps/desktop`) — **NOT RUN** (skipped because `npm run typecheck` did not pass).
+- **Pre-check (`apps/desktop`):**
+  - `apps/desktop/.npmrc` contains `install-links=true`.
+  - `npm config get install-links` — **PASS** (output: `true`).
 
-- **Outcome:** **REVIEW** — `VAI-002` IPC security tests pass cleanly (`exit 0`); pre-existing `@versus/proto-ts` module resolution failure in `apps/desktop` `npm run typecheck` remains for Versus to address.
+- **Dependency restore & checks (`apps/desktop`):**
+  1. `npm install` — **PASS** (`EXIT_INSTALL=0`, added 439 packages, zero lockfile or `package.json` diffs).
+  2. `npm ls @versus/proto-ts` — **PASS** (`EXIT_LS=0`, `-- @versus/proto-ts@1.0.0`).
+  3. `node -p "require.resolve('@versus/proto-ts')"` — **PASS** (`EXIT_RESOLVE=0`, `...\apps\desktop\node_modules\@versus\proto-ts\dist\index.js`).
+  4. Installed package artifacts verified:
+     - `node_modules/@versus/proto-ts/package.json` — EXISTS (`667` bytes)
+     - `node_modules/@versus/proto-ts/dist/index.js` — EXISTS (`2656` bytes)
+     - `node_modules/@versus/proto-ts/dist/index.d.ts` — EXISTS (`392` bytes)
+  5. `npm run typecheck` — **PASS** (`EXIT_TC=0`, `tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json`).
+  6. `npm run test:ipc-security` — **PASS** (`EXIT_IPC=0`, `PASS: trusted IPC sender/frame and dev/packaged renderer URL checks`).
+  7. `npm run build` — **PASS** (`EXIT_BUILD=0`, `electron-vite build` built `out/main/index.js`, `out/preload/index.js`, `out/renderer/index.html` + assets).
 
-## VAI-002 package resolution diagnostics
-
-- **Branch / Checked HEAD:** `work/agent-coordination-and-oauth-hardening` / `5097a1a8b9e1c9042250636be286281f41d80c8c`
-- **Verified code base:** `1273a62496e3c0f86bee9621c9e6da232b92a1a8`
-- **Versions:**
-  - Windows: `Майкрософт Windows 11 Pro 10.0.26200`
-  - Node.js: `v24.20.0`
-  - npm: `11.19.0`
-  - TypeScript (`npx tsc --version`): `Version 5.9.3` (exit `0`)
-
-- **Path & File Checks:**
-  - `packages/proto-ts/package.json`: EXISTS (`667` bytes) — `main: "dist/index.js"`, `types: "dist/index.d.ts"` (no `exports` field; matches `dist/` files).
-  - `packages/proto-ts/dist/index.js`: EXISTS (`2656` bytes).
-  - `packages/proto-ts/dist/index.d.ts`: EXISTS (`392` bytes).
-  - `apps/desktop/node_modules/@versus/proto-ts`: EXISTS (`Target=C:\testproject\ai_hub_bot\apps\desktop\node_modules\@versus\proto-ts`; note `apps/desktop/node_modules` itself is a directory junction to `D:\testproject\ai_hub_bot\apps\desktop\node_modules`).
-  - `apps/desktop/node_modules/@versus/proto-ts/package.json`: **MISSING**.
-  - `apps/desktop/node_modules/@versus/proto-ts/dist/index.d.ts`: EXISTS (`392` bytes, `Target=C:\testproject\ai_hub_bot\apps\desktop\node_modules\@versus\proto-ts\dist\index.d.ts`).
-
-- **Command Results:**
-  - `npm ls @versus/proto-ts` (in `apps/desktop`): **EXIT 1** (`ELSPROBLEMS`: `invalid: @versus/proto-ts@ ... "file:../../packages/proto-ts" from the root project -> .\D:\testproject\ai_hub_bot\apps\desktop\node_modules\@versus\proto-ts`).
-  - `node -p "require.resolve('@versus/proto-ts')"` (in `apps/desktop`): **EXIT 1** (`Error: Cannot find module '@versus/proto-ts'`, `MODULE_NOT_FOUND`).
-  - `npx tsc --noEmit -p tsconfig.node.json --traceResolution` (in `apps/desktop`): **EXIT 1**.
-    - Trace for `agentSupervisor.ts`:
-      - `File '.../apps/desktop/node_modules/@versus/proto-ts/package.json' does not exist according to earlier cached lookups.`
-      - `File '.../apps/desktop/node_modules/@versus/proto-ts/index.js' does not exist.`
-      - `======== Module name '@versus/proto-ts' was not resolved. ========`
-    - Trace for `gatewayClient.ts`:
-      - `Resolution for module '@versus/proto-ts' was found in cache from location '.../apps/desktop/src/main'.`
-      - `======== Module name '@versus/proto-ts' was not resolved. ========`
-
-- **Root Cause Established:**
-  - `packages/proto-ts/package.json` metadata (`main`, `types`) and its built `dist/index.js` + `dist/index.d.ts` are valid and present.
-  - The failure is in `apps/desktop/node_modules/@versus/proto-ts`: its `package.json` is **missing** (broken/incomplete `file:../../packages/proto-ts` link inside the junctioned `node_modules` pointing to `...\ai_hub_bot\apps\desktop\node_modules\@versus\proto-ts`). Without `package.json` (and without root `index.js`/`index.d.ts`), Node (`require.resolve`), npm (`npm ls`), and TypeScript (`tsc --traceResolution`) all fail to locate `dist/index.d.ts` and `dist/index.js`.
+- **Remaining errors:** None in the verified `VAI-008` checks (`typecheck`, `test:ipc-security`, `build` all exited `0`).
+- **Outcome:** **REVIEW**

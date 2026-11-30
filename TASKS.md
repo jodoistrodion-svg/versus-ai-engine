@@ -14,7 +14,7 @@ This file is the shared work queue. The technical lead creates and prioritizes t
 
 ## VAI-008 — Repair Windows installation of the local proto-ts package
 
-**Status:** READY  
+**Status:** REVIEW  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Executor:** `ANTIGRAVITY_LOCAL_VERIFY`  
 **Dispatch:** `MANUAL_BOOTSTRAP`  
