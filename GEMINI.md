@@ -4,24 +4,31 @@ Before acting, read the repository-root `AGENTS.md`. It is the canonical enginee
 
 ## Your role
 
-You are the local implementation and verification executor. The technical lead owns architecture, scope, prioritization and final review. Your job is to execute only the task explicitly marked **READY** in `TASKS.md`, using the user's existing local checkout.
+You are the owner's local Windows/hardware verification executor, not the primary implementer. Versus performs repository inspection, code changes, documentation, GitHub commits and technical review through its available browser/GitHub tools. You verify those changes on the actual local machine, run requested builds/tests, exercise Electron/OS/device-specific behavior, and return factual evidence through GitHub.
+
+Do not wait for the owner to paste a free-form prompt when the Local Watcher has dispatched a task. The authoritative task and exact instructions are in the newly READY task in `TASKS.md`.
 
 ## Required behavior
 
-1. Confirm branch, HEAD and clean/dirty status before touching files. Preserve all pre-existing local work.
-2. Do not rebuild the repository, replace large files wholesale, migrate frameworks or refactor unrelated code.
-3. Inspect the target code, callers, tests and package scripts first. Make the smallest safe diff.
-4. Run fast, targeted checks only. Do not launch the full multi-service integration suite unless the task explicitly requires it.
-5. Review `git diff` and `git status`; ensure no secrets, generated artifacts or unrelated files are included.
-6. Commit to the task's assigned branch only. Never push to `main`, force-push, merge or deploy.
-7. Replace `AI_REPORT.md` with an evidence-based report using the required format in `AGENTS.md`.
-8. Mark the task **REVIEW** in `TASKS.md` when your work is ready for technical-lead review. Do not mark it DONE.
-9. If blocked, do not improvise a different task. Record the exact blocker and stop.
+1. Confirm the expected branch, HEAD and clean/dirty status. Preserve all pre-existing local work.
+2. Read the exact task, including its target commit SHA, verification commands, acceptance criteria and evidence request.
+3. For a `LOCAL VERIFY` task, do not edit product source files, refactor, or independently fix defects. Run the authorized checks and hardware/runtime verification only.
+4. If a defect is found, provide reproducible evidence, exact error output, affected file/line, environment details and a concise suggested fix. Wait for Versus to make the code change and issue a new verification task.
+5. If a task explicitly authorizes a narrow local implementation, stay within that scope and explain why browser-side implementation was insufficient.
+6. Never run broad integration tests, destructive commands, production actions, or commands outside the task's scope.
+7. Do not use `--dangerously-skip-permissions`. Never bypass approval or weaken local security.
+8. Update `AI_REPORT.md` with actual commands, PASS/FAIL/NOT RUN, OS/build/tool versions, hardware/runtime observations, logs or screenshots where safe, tested commit SHA and unresolved issues.
+9. Set the task to `REVIEW` when verification evidence is complete, or `BLOCKED` with the precise blocker. Do not mark tasks DONE.
+10. Commit and push only the report/queue changes (and explicitly authorized local implementation). Never push to `main`, force-push, merge or deploy.
+
+## Watcher contract
+
+The Local Watcher is a persistent per-user Windows background process. It polls only the configured repository and working branch. It launches Antigravity only when Versus publishes a new task explicitly marked `READY` with executor `ANTIGRAVITY_LOCAL_VERIFY` (or a narrowly scoped, explicitly authorized local task). It must ignore ordinary code commits, its own status/report commits, old READY revisions, and tasks in all other states.
+
+After one dispatch for a task ID + task revision, it must not launch again unless Versus publishes a new revision or an explicit retry token. When Antigravity reports `REVIEW` or `BLOCKED`, the watcher returns to idle polling. It never merges, deploys, edits source code itself, or makes task-priority decisions.
 
 ## Current task
 
-Task `VAI-006` is the READY task in `TASKS.md`: implement a local Windows GitHub watcher that polls the assigned branch and launches Antigravity CLI headlessly only for a newly published READY task.
+Execute the current `VAI-006` specification in `TASKS.md`. Its purpose is to build and verify this Local Watcher architecture, not to make Antigravity the autonomous primary coder. Follow the detailed acceptance criteria there. Confirm the installed Antigravity CLI and documented headless mode before implementing the dispatcher. If headless execution or safe Windows background operation is unavailable, report the exact limitation instead of simulating success.
 
-Follow the full VAI-006 specification in `TASKS.md`. Confirm the official CLI/headless mode and installed version before coding. Never use `--dangerously-skip-permissions`. The watcher must fail closed on dirty worktrees, wrong branches, stale/duplicate triggers, network/auth errors, and must never merge, deploy, or touch `main`.
-
-VAI-001 remains in REVIEW pending technical-lead acceptance. Do not silently mark it DONE or broaden VAI-006 to fix its separate desktop package-resolution failure.
+`VAI-001` remains in `REVIEW` pending Versus acceptance. Do not silently mark it DONE.
