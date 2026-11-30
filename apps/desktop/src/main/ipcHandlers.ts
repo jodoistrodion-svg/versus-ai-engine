@@ -127,9 +127,13 @@ export async function completeOAuthCodeExchange(
   }
   const redirectUri = storedRedirect.value;
 
-  await supervisor.deleteSecret(AUTH_SECRET_NS, 'pkce_verifier').catch(() => {});
-  await supervisor.deleteSecret(AUTH_SECRET_NS, 'oauth_state').catch(() => {});
-  await supervisor.deleteSecret(AUTH_SECRET_NS, 'redirect_uri').catch(() => {});
+  // Fail closed: do not exchange the authorization code unless the one-time
+  // OAuth transaction has been consumed successfully from the OS vault.
+  await Promise.all([
+    supervisor.deleteSecret(AUTH_SECRET_NS, 'pkce_verifier'),
+    supervisor.deleteSecret(AUTH_SECRET_NS, 'oauth_state'),
+    supervisor.deleteSecret(AUTH_SECRET_NS, 'redirect_uri')
+  ]);
 
   const pair = await gateway.exchangeOAuthCode({
     provider: input?.provider || 'google',
