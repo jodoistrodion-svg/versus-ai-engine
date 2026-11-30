@@ -57,6 +57,54 @@ Versus added `apps/desktop/.npmrc` with `install-links=true`. npm documents that
 
 ---
 
+## VAI-009 — Verify Electron desktop runtime startup on Windows
+
+**Status:** READY  
+**Branch:** `work/agent-coordination-and-oauth-hardening`  
+**Executor:** `ANTIGRAVITY_LOCAL_VERIFY`  
+**Dispatch:** `MANUAL_BOOTSTRAP`  
+**Target SHA:** `13c210cfa9ddfcfe58c59d4dd83bc3184564f865`  
+**Technical owner:** Versus  
+**Priority:** P0 — first real desktop runtime gate
+
+### Context
+
+VAI-008 restored the local `@versus/proto-ts` dependency and Antigravity reported a successful Desktop production build on Windows 11. Compilation does not prove Electron can start, load the renderer, launch the bundled/local agent, or shut down cleanly. The Desktop package already exposes `npm run test:electron-smoke`, which launches the built Electron main process with `--smoke-test` and performs renderer/API, security, local-agent health, system-specs, RAG-idle, CSP, asset and UI checks.
+
+### Authorized local verification
+
+1. Confirm the exact branch, clean worktree and Target SHA. Do not overwrite local changes. Read `AGENTS.md`, `TASKS.md` and `AI_REPORT.md`.
+2. From `apps/desktop`, confirm the installed dependency remains resolvable with `npm ls @versus/proto-ts`; do not reinstall unless the local package is missing.
+3. Run `npm run test:electron-smoke` against the already-built output. Capture the complete sanitized output, exit code, elapsed time, and whether the local-agent child process starts and is cleaned up.
+4. If the smoke test passes, run `npm run dev` and verify on the actual Windows desktop:
+   - Electron opens a visible Versus AI window without a blank renderer or startup crash.
+   - The renderer loads and the primary chat/workspace UI is interactive.
+   - The Local Agent starts and the app reports a healthy local runtime.
+   - Closing the window/application terminates the Local Agent and does not leave orphaned Versus processes.
+5. Record screenshots only if they add useful evidence and contain no personal data or secrets. Redact local paths/usernames if included in logs.
+6. Do not start OAuth, alter credentials, change Gateway configuration, send provider requests, or use production accounts in this task. Those are separate integration steps.
+7. Do not edit product source, package manifests, lockfiles, generated files or build configuration. If a defect occurs, stop and report exact reproduction steps and logs for Versus to fix.
+8. Update `AI_REPORT.md` with the exact tested SHA, Windows/toolchain versions, commands, exit codes, observed window/runtime behavior, Local Agent lifecycle and all PASS/FAIL/NOT RUN results. Update VAI-009 to REVIEW or BLOCKED and commit only `AI_REPORT.md` and `TASKS.md` to this branch.
+
+### Acceptance criteria
+
+- The built Electron smoke test exits 0 and emits its `SMOKE_TEST_PASS` event.
+- The visible development app opens and renders the primary UI without a fatal startup/renderer error.
+- Local Agent startup and clean shutdown are observed, not inferred from build success.
+- No orphaned app/agent process remains after shutdown.
+- No source or dependency files are modified during local verification.
+- Evidence is tied to the exact Target SHA and recorded in `AI_REPORT.md`.
+- Task ends in REVIEW or BLOCKED; only Versus may mark it DONE.
+
+### Safety / out of scope
+
+- No OAuth sign-in, Gateway auth exchange, external AI-provider call or production account use.
+- No credential, environment, DNS, TLS, database or deployment changes.
+- No packaging, installer signing, release or deployment.
+- No main merge, force-push, source edits or permission bypass.
+
+---
+
 ## VAI-001 — Harden and verify desktop OAuth callback binding
 
 **Status:** REVIEW  
