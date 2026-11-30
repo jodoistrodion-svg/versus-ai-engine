@@ -18,18 +18,10 @@ You are the local implementation and verification executor. The technical lead o
 8. Mark the task **REVIEW** in `TASKS.md` when your work is ready for technical-lead review. Do not mark it DONE.
 9. If blocked, do not improvise a different task. Record the exact blocker and stop.
 
-## Current first task
+## Current task
 
-Task `VAI-001` is to review the OAuth hardening change in `apps/desktop/src/main/ipcHandlers.ts` on branch `work/agent-coordination-and-oauth-hardening`.
+Task `VAI-006` is the READY task in `TASKS.md`: implement a local Windows GitHub watcher that polls the assigned branch and launches Antigravity CLI headlessly only for a newly published READY task.
 
-Verify that `completeOAuthCodeExchange`:
-- requires a non-empty state from the callback and a matching vault-backed pending state;
-- uses constant-time comparison after checking equal byte lengths;
-- requires the PKCE verifier and redirect URI from the OS vault;
-- rejects renderer-supplied verifier or redirect URI values if they differ from the stored values;
-- clears one-time OAuth state/verifier/redirect values before exchanging the code, and fails closed if any vault deletion fails;
-- does not accidentally break the existing desktop OAuth callback path.
+Follow the full VAI-006 specification in `TASKS.md`. Confirm the official CLI/headless mode and installed version before coding. Never use `--dangerously-skip-permissions`. The watcher must fail closed on dirty worktrees, wrong branches, stale/duplicate triggers, network/auth errors, and must never merge, deploy, or touch `main`.
 
-Run `npm run build` in `packages/proto-ts` first, then `npm run typecheck` in `apps/desktop` to determine whether the reported `@versus/proto-ts` resolution failure is simply an unbuilt local package. Run a focused test if it can be done without broad refactoring. Do not claim the real Google OAuth flow was exercised unless it actually was. Review the diff and commit only if the checks pass. Verify that a failed OS-vault deletion prevents `gateway.exchangeOAuthCode` from running. Report exact commands and results in `AI_REPORT.md`.
-
-If you identify a functional incompatibility with the actual callback flow, report it with the relevant code path and a minimal fix recommendation; do not weaken the state/PKCE requirements to make the test pass.
+VAI-001 remains in REVIEW pending technical-lead acceptance. Do not silently mark it DONE or broaden VAI-006 to fix its separate desktop package-resolution failure.
