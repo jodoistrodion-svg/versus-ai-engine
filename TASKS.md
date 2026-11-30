@@ -60,7 +60,8 @@ A review of the current desktop implementation found that `completeOAuthCodeExch
 
 **Status:** READY  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
-**Executor:** Antigravity (local watcher implementation and local verification)  
+**Executor:** `ANTIGRAVITY_LOCAL_IMPLEMENTATION`  
+**Dispatch:** `MANUAL_BOOTSTRAP` (the watcher cannot dispatch its own first installation)  
 **Technical owner:** Versus  
 **Priority:** P1 — agent coordination infrastructure
 
