@@ -58,7 +58,7 @@ A review of the current desktop implementation found that `completeOAuthCodeExch
 
 ## VAI-006 — Build the local GitHub Watcher for Versus-directed hardware verification
 
-**Status:** READY  
+**Status:** REVIEW  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Executor:** `ANTIGRAVITY_LOCAL_IMPLEMENTATION`  
 **Dispatch:** `MANUAL_BOOTSTRAP` (the watcher cannot dispatch its own first installation)  
