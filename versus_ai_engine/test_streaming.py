@@ -89,7 +89,8 @@ async def test_chat_completion_endpoint_emits_openai_compatible_sse(monkeypatch)
     response = await server.chat_completions(request)
     assert response.media_type == "text/event-stream"
 
-    body = b"".join([chunk async for chunk in response.body_iterator]).decode("utf-8")
+    chunks = [chunk async for chunk in response.body_iterator]
+    body = "".join(chunk.decode("utf-8") if isinstance(chunk, bytes) else chunk for chunk in chunks)
     frames = [
         line[6:]
         for line in body.splitlines()
