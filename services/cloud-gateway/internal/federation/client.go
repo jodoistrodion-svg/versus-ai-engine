@@ -178,9 +178,9 @@ func buildUpstreamChatRequest(req *versusv1.ChatCompletionRequest) upstreamChatR
 	// Automatically inject grounded local RAG chunks when provided by the Local Agent / Desktop shell.
 	if chunks := req.GetRagContext(); len(chunks) > 0 {
 		var b strings.Builder
-		b.WriteString("[LOCAL WORKSPACE RAG CONTEXT]\\n")
+		b.WriteString("[LOCAL WORKSPACE RAG CONTEXT]\n")
 		for _, ch := range chunks {
-			fmt.Fprintf(&b, "--- %s:%d-%d (score=%.3f) ---\\n%s\\n",
+			fmt.Fprintf(&b, "--- %s:%d-%d (score=%.3f) ---\n%s\n",
 				ch.GetFilePath(), ch.GetStartLine(), ch.GetEndLine(), ch.GetScore(), ch.GetContent())
 		}
 		msgs = append(msgs, upstreamMessage{Role: "system", Content: b.String()})
