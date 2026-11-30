@@ -27,7 +27,7 @@ interface SavedChat {
 
 function getMessageSortKey(message: SyncMessageDTO): number {
   const normalizedId = message.id.replace(/^u-/, '');
-  const requestTimestamp = normalizedId.match(/^req-(\\d+)$/)?.[1];
+  const requestTimestamp = normalizedId.match(/^req-(\d+)$/)?.[1];
   const timestamp = requestTimestamp ? Number(requestTimestamp) : message.createdAtUnix * 1000;
   return timestamp * 2 + (message.role === 'user' ? 0 : 1);
 }
@@ -63,7 +63,7 @@ function buildSyncMessages(sessionId: string, messages: ChatUIMessage[]): SyncMe
     .filter((message) => message.role === 'user' || (message.phase === 'ready' && message.content.trim().length > 0))
     .map((message) => {
       const normalizedId = message.id.replace(/^u-/, '');
-      const requestTimestamp = normalizedId.match(/^req-(\\d+)$/)?.[1];
+      const requestTimestamp = normalizedId.match(/^req-(\d+)$/)?.[1];
       const createdAtUnix = requestTimestamp
         ? Math.floor(Number(requestTimestamp) / 1000)
         : Math.floor(Date.now() / 1000);
