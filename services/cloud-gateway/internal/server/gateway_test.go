@@ -410,7 +410,7 @@ func TestGatewayStreamChatCompletionAndRAGInjection(t *testing.T) {
 						"finish_reason": nil,
 					}},
 				})
-				_, _ = fmt.Fprintf(w, "data: %s\\n\\n", frame)
+				_, _ = fmt.Fprintf(w, "data: %s\n\n", frame)
 				if flusher, ok := w.(http.Flusher); ok {
 					flusher.Flush()
 				}
@@ -422,8 +422,8 @@ func TestGatewayStreamChatCompletionAndRAGInjection(t *testing.T) {
 				"usage": map[string]any{"prompt_tokens": 42, "completion_tokens": 99},
 				"_versus_meta": map[string]any{"provider": "openrouter"},
 			})
-			_, _ = fmt.Fprintf(w, "data: %s\\n\\n", finalFrame)
-			_, _ = fmt.Fprint(w, "data: [DONE]\\n\\n")
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", finalFrame)
+			_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
 		default:
 			http.NotFound(w, r)
 		}
