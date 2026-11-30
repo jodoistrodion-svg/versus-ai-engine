@@ -146,13 +146,13 @@ class UniversalFederatedDelegator:
                             data = json.loads(raw)
                             candidates = data.get("candidates") or []
                             parts = candidates[0].get("content", {}).get("parts") or [] if candidates else []
-                            for part in parts:
-                                delta = part.get("text", "")
-                                if delta:
-                                    full_text.append(delta)
-                                    await on_delta(delta)
                         except (ValueError, TypeError, KeyError, IndexError):
                             continue
+                        for part in parts:
+                            delta = part.get("text", "")
+                            if delta:
+                                full_text.append(delta)
+                                await on_delta(delta)
                 content = "".join(full_text).strip()
                 if content:
                     return content
@@ -248,11 +248,11 @@ class UniversalFederatedDelegator:
                             choices = chunk.get("choices") or []
                             delta_obj = choices[0].get("delta", {}) if choices else {}
                             delta = delta_obj.get("content") or delta_obj.get("reasoning") or ""
-                            if isinstance(delta, str) and delta:
-                                full_text.append(delta)
-                                await on_delta(delta)
                         except (ValueError, TypeError, KeyError, IndexError):
                             continue
+                        if isinstance(delta, str) and delta:
+                            full_text.append(delta)
+                            await on_delta(delta)
                 content = "".join(full_text).strip()
                 if content:
                     return content
@@ -341,11 +341,11 @@ class UniversalFederatedDelegator:
                             choices = chunk.get("choices") or []
                             delta_obj = choices[0].get("delta", {}) if choices else {}
                             delta = delta_obj.get("content") or delta_obj.get("reasoning") or ""
-                            if isinstance(delta, str) and delta:
-                                full_text.append(delta)
-                                await on_delta(delta)
                         except (ValueError, TypeError, KeyError, IndexError):
                             continue
+                        if isinstance(delta, str) and delta:
+                            full_text.append(delta)
+                            await on_delta(delta)
                 content = "".join(full_text).strip()
                 if content:
                     return content
