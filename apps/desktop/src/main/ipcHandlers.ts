@@ -471,9 +471,10 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
 
   handle(
     IPC_CHANNELS.SYNC_MESSAGES,
-    (_e, input: { sessionId: string; sinceUnix?: number; pushMessages?: SyncMessageDTO[] }) => {
+    (_e, input: { sessionId?: string; sinceUnix?: number; pushMessages?: SyncMessageDTO[] }) => {
+      const sessionId = typeof input?.sessionId === 'string' ? input.sessionId.trim() : '';
       return gateway.syncMessages({
-        sessionId: assertNonEmptyString(input?.sessionId || 'desktop-main', 'sessionId'),
+        sessionId,
         sinceUnix: input?.sinceUnix ?? 0,
         pushMessages: input?.pushMessages ?? []
       });
