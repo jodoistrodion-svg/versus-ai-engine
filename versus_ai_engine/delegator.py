@@ -4,7 +4,7 @@ import contextvars
 import json
 import logging
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 import httpx
 
 from .circuit_breaker import circuit_breaker
@@ -115,6 +115,7 @@ class UniversalFederatedDelegator:
         prompt: str,
         system_instruction: Optional[str] = None,
         client_env: str = "cloud",
+        on_delta: Optional[Callable[[str], Awaitable[None]]] = None,
     ) -> Optional[str]:
         allow_proxy_fallback = _ALLOW_PROXY_FALLBACK.get()
         slug = p.slug
@@ -123,21 +124,50 @@ class UniversalFederatedDelegator:
 
         # 1. Direct Gemini Native API (API key strictly via x-goog-api-key header)
         if p.protocol == Protocol.GEMINI_NATIVE and key:
-            url = f"{p.base_url.rstrip('/')}/models/{p.default_model}:generateContent"
             headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
             payload = {
                 "system_instruction": {"parts": [{"text": sys_msg}]},
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             }
+            if on_delta:
+                url = f"{p.base_url.rstrip('/')}/models/{p.default_model}:streamGenerateContent?alt=sse"
+                full_text: List[str] = []
+                async with self.client.stream("POST", url, headers=headers, json=payload, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
+                    if resp.status_code != 200:
+                        body = (await resp.aread()).decode("utf-8", errors="replace")
+                        raise ProviderHTTPStatusError(resp.status_code, f"Gemini HTTP {resp.status_code}: {body[:160]}", _parse_retry_after(resp.headers))
+                    async for line in resp.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        raw = line[5:].strip()
+                        if not raw:
+                            continue
+                        try:
+                            data = json.loads(raw)
+                            candidates = data.get("candidates") or []
+                            parts = candidates[0].get("content", {}).get("parts") or [] if candidates else []
+                            for part in parts:
+                                delta = part.get("text", "")
+                                if delta:
+                                    full_text.append(delta)
+                                    await on_delta(delta)
+                        except (ValueError, TypeError, KeyError, IndexError):
+                            continue
+                content = "".join(full_text).strip()
+                if content:
+                    return content
+                raise RuntimeError("Gemini returned an empty stream")
+
+            url = f"{p.base_url.rstrip('/')}/models/{p.default_model}:generateContent"
             resp = await self.client.post(url, headers=headers, json=payload, timeout=REQUEST_TIMEOUT_SECONDS)
             if resp.status_code == 200:
                 data = resp.json()
                 candidates = data.get("candidates") or []
                 if candidates:
                     parts = candidates[0].get("content", {}).get("parts") or []
-                    text = "".join(part.get("text", "") for part in parts).strip()
-                    if text:
-                        return text
+                    content = "".join(part.get("text", "") for part in parts).strip()
+                    if content:
+                        return content
                 raise RuntimeError("Gemini returned empty candidates")
             raise ProviderHTTPStatusError(
                 resp.status_code,
@@ -175,6 +205,8 @@ class UniversalFederatedDelegator:
                             part = delta.get("content") or delta.get("reasoning") or ""
                             if part:
                                 full_text.append(part)
+                                if on_delta:
+                                    await on_delta(part)
                         except Exception:
                             pass
             content = "".join(full_text).strip()
@@ -198,6 +230,34 @@ class UniversalFederatedDelegator:
                 ],
                 "max_tokens": 3000,
             }
+            if on_delta:
+                payload["stream"] = True
+                full_text: List[str] = []
+                async with self.client.stream("POST", url, headers=headers, json=payload, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
+                    if resp.status_code != 200:
+                        body = (await resp.aread()).decode("utf-8", errors="replace")
+                        raise ProviderHTTPStatusError(resp.status_code, f"HTTP {resp.status_code}: {body[:160]}", _parse_retry_after(resp.headers))
+                    async for line in resp.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        raw = line[5:].strip()
+                        if not raw or raw == "[DONE]":
+                            continue
+                        try:
+                            chunk = json.loads(raw)
+                            choices = chunk.get("choices") or []
+                            delta_obj = choices[0].get("delta", {}) if choices else {}
+                            delta = delta_obj.get("content") or delta_obj.get("reasoning") or ""
+                            if isinstance(delta, str) and delta:
+                                full_text.append(delta)
+                                await on_delta(delta)
+                        except (ValueError, TypeError, KeyError, IndexError):
+                            continue
+                content = "".join(full_text).strip()
+                if content:
+                    return content
+                raise RuntimeError(f"{slug} returned an empty stream")
+
             resp = await self.client.post(url, headers=headers, json=payload, timeout=REQUEST_TIMEOUT_SECONDS)
             if resp.status_code == 200:
                 data = resp.json()
@@ -226,7 +286,10 @@ class UniversalFederatedDelegator:
                 timeout=REQUEST_TIMEOUT_SECONDS,
             )
             if resp.status_code == 200 and resp.text.strip():
-                return resp.text.strip()
+                content = resp.text.strip()
+                if on_delta:
+                    await on_delta(content)
+                return content
             raise ProviderHTTPStatusError(
                 resp.status_code,
                 f"Pollinations HTTP {resp.status_code}: {resp.text[:160]}",
@@ -257,18 +320,48 @@ class UniversalFederatedDelegator:
                 ],
                 "max_tokens": 3000,
             }
-            resp = await self.client.post(
-                "https://openrouter.ai/api/v1/chat/completions",
-                headers=headers,
-                json=payload,
-                timeout=REQUEST_TIMEOUT_SECONDS,
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                msg = (data.get("choices") or [{}])[0].get("message", {})
-                content = (msg.get("content") or msg.get("reasoning") or "").strip()
+            if on_delta:
+                payload["stream"] = True
+                full_text: List[str] = []
+                async with self.client.stream(
+                    "POST", "https://openrouter.ai/api/v1/chat/completions",
+                    headers=headers, json=payload, timeout=REQUEST_TIMEOUT_SECONDS,
+                ) as resp:
+                    if resp.status_code != 200:
+                        body = (await resp.aread()).decode("utf-8", errors="replace")
+                        raise ProviderHTTPStatusError(resp.status_code, f"OpenRouter HTTP {resp.status_code}: {body[:160]}", _parse_retry_after(resp.headers))
+                    async for line in resp.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        raw = line[5:].strip()
+                        if not raw or raw == "[DONE]":
+                            continue
+                        try:
+                            chunk = json.loads(raw)
+                            choices = chunk.get("choices") or []
+                            delta_obj = choices[0].get("delta", {}) if choices else {}
+                            delta = delta_obj.get("content") or delta_obj.get("reasoning") or ""
+                            if isinstance(delta, str) and delta:
+                                full_text.append(delta)
+                                await on_delta(delta)
+                        except (ValueError, TypeError, KeyError, IndexError):
+                            continue
+                content = "".join(full_text).strip()
                 if content:
                     return content
+            else:
+                resp = await self.client.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    headers=headers,
+                    json=payload,
+                    timeout=REQUEST_TIMEOUT_SECONDS,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    msg = (data.get("choices") or [{}])[0].get("message", {})
+                    content = (msg.get("content") or msg.get("reasoning") or "").strip()
+                    if content:
+                        return content
 
         return None
 
@@ -278,6 +371,7 @@ class UniversalFederatedDelegator:
         system_instruction: Optional[str] = None,
         preferred_slug: Optional[str] = None,
         client_env: str = "cloud",
+        on_delta: Optional[Callable[[str], Awaitable[None]]] = None,
     ) -> Dict[str, Any]:
         category = classify_task(prompt)
         attempted: List[str] = []
@@ -312,16 +406,28 @@ class UniversalFederatedDelegator:
             attempted.append(slug)
             try:
                 tok = _ALLOW_PROXY_FALLBACK.set(slug == "pollinations_ai")
+                provider_streamed = False
+
+                async def emit_delta(delta: str) -> None:
+                    nonlocal provider_streamed
+                    if not delta or not on_delta:
+                        return
+                    provider_streamed = True
+                    await on_delta(delta)
+
                 try:
                     res_text = await self.execute_provider(
                         provider,
                         prompt,
                         system_instruction,
                         client_env=client_env,
+                        on_delta=emit_delta if on_delta else None,
                     )
                 finally:
                     _ALLOW_PROXY_FALLBACK.reset(tok)
                 if res_text and not is_refusal_response(res_text):
+                    if on_delta and not provider_streamed:
+                        await on_delta(res_text)
                     circuit_breaker.record_success(slug)
                     return {
                         "provider": provider.name,
@@ -332,13 +438,19 @@ class UniversalFederatedDelegator:
                         "attempted": attempted,
                     }
                 if res_text:
+                    if provider_streamed:
+                        raise RuntimeError(f"{slug} streamed a refusal response; refusing to append a fallback answer")
                     circuit_breaker.record_failure(slug, None, "Provider returned template refusal")
                     last_error = f"[{slug}]: refusal response"
             except ProviderHTTPStatusError as e:
                 circuit_breaker.record_failure(slug, e.status_code, str(e), retry_after=e.retry_after)
+                if provider_streamed:
+                    raise RuntimeError(f"{slug} stream failed after partial output; provider failover would duplicate text") from e
                 last_error = f"[{slug}]: {str(e)[:120]}"
             except Exception as e:
                 circuit_breaker.record_failure(slug, None, str(e))
+                if provider_streamed:
+                    raise RuntimeError(f"{slug} stream failed after partial output; provider failover would duplicate text") from e
                 last_error = f"[{slug}]: {str(e)[:120]}"
 
         return {
