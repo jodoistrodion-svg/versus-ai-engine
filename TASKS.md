@@ -14,7 +14,7 @@ This file is the shared work queue. The technical lead creates and prioritizes t
 
 ## VAI-001 — Harden and verify desktop OAuth callback binding
 
-**Status:** READY  
+**Status:** REVIEW  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Owner:** Antigravity (local execution); Versus (review)  
 **Priority:** P0 — authentication security
