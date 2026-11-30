@@ -500,6 +500,10 @@ func TestGatewayStreamChatCompletionAndRAGInjection(t *testing.T) {
 	if chunkCount < 2 {
 		t.Fatalf("expected multi-chunk gRPC streaming, got %d chunk(s)", chunkCount)
 	}
+	wantText := "Versus gRPC stream chunk проверка UTF-8. " + strings.Repeat("токен ", 15)
+	if assembled.String() != wantText {
+		t.Fatalf("unexpected streamed content: got %q want %q", assembled.String(), wantText)
+	}
 	if lastChunk == nil || !lastChunk.GetDone() || lastChunk.GetProviderSlug() != "openrouter" || lastChunk.GetCompletionTokens() != 99 {
 		t.Fatalf("unexpected final chunk metadata: %+v", lastChunk)
 	}
