@@ -14,7 +14,7 @@ This file is the shared work queue. The technical lead creates and prioritizes t
 
 ## VAI-001 — Harden and verify desktop OAuth callback binding
 
-**Status:** REVIEW  
+**Status:** READY  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Owner:** Antigravity (local execution); Versus (review)  
 **Priority:** P0 — authentication security
@@ -28,8 +28,9 @@ A review of the current desktop implementation found that `completeOAuthCodeExch
 - Review the implementation in `apps/desktop/src/main/ipcHandlers.ts`.
 - Confirm the callback path in `apps/desktop/src/main/index.ts` passes the returned `state` and does not require a renderer-supplied verifier.
 - Confirm the Gateway exchange receives the vault-backed verifier and exact stored redirect URI.
+- Verify one-time vault-secret deletion is fail-closed: any deletion failure must prevent the authorization-code exchange.
 - Add or adjust focused tests only if the existing test structure supports them without a large refactor.
-- Run desktop typecheck and any focused checks that can run quickly.
+- Build the local proto package first (`npm run build` in `packages/proto-ts`), then run desktop typecheck to distinguish a missing generated `dist` package from a real TypeScript error. Run any focused checks that can run quickly.
 - Commit this task to the assigned branch only after checks pass.
 - Update `AI_REPORT.md` with exact evidence.
 
@@ -43,6 +44,7 @@ A review of the current desktop implementation found that `completeOAuthCodeExch
 - No secret values are written to logs or reports.
 - Desktop typecheck passes, or any pre-existing failure is precisely identified.
 - A focused commit and report are available for review.
+- OAuth vault-consumption failure blocks the Gateway exchange.
 
 ### Out of scope
 
