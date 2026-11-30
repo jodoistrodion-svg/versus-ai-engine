@@ -144,7 +144,7 @@ export const ChatPanel: React.FC<Props> = ({ userName, chatId, messages, onMessa
 
       const cur = messagesRef.current.find((m) => m.id === evt.requestId);
       const nextText = evt.error
-        ? [cur?.content, `⚠️ ${evt.error}`].filter(Boolean).join('\\n\\n')
+        ? [cur?.content, `⚠️ ${evt.error}`].filter(Boolean).join('\n\n')
         : (cur?.content || '') + evt.deltaContent;
 
       if (cur && cur.phase !== 'ready' && cur.phase !== 'merging' && cur.phase !== 'sinking') {
