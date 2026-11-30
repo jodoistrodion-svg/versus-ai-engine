@@ -203,12 +203,12 @@ class UniversalFederatedDelegator:
                             chunk = json.loads(line[6:])
                             delta = chunk["choices"][0].get("delta", {})
                             part = delta.get("content") or delta.get("reasoning") or ""
-                            if part:
-                                full_text.append(part)
-                                if on_delta:
-                                    await on_delta(part)
-                        except Exception:
-                            pass
+                        except (ValueError, TypeError, KeyError, IndexError):
+                            continue
+                        if part:
+                            full_text.append(part)
+                            if on_delta:
+                                await on_delta(part)
             content = "".join(full_text).strip()
             if content:
                 return content
