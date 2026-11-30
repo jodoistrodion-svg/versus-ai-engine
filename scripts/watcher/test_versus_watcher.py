@@ -124,8 +124,38 @@ class WatcherUnitTests(unittest.TestCase):
                 self.assertTrue(ok_dry)
                 self.assertIn("DRY-RUN WOULD DISPATCH VAI-099", msg_dry)
 
+                # 1b. Default poll_once must fail closed when headless dispatch is disabled
+                ok_dis, msg_dis = vw.poll_once(work, state_dir, logger, dry_run=False)
+                self.assertFalse(ok_dis)
+                self.assertIn("headless_dispatch_disabled", msg_dis)
+
+                # 1c. LOCAL_VERIFY must refuse silent accept-edits unless allow_edit_dispatch=True
+                ok_perm, msg_perm = vw.poll_once(
+                    work, state_dir, logger, dry_run=False, allow_headless_dispatch=True, allow_edit_dispatch=False
+                )
+                self.assertFalse(ok_perm)
+                self.assertIn("blocked_permission_mode", msg_perm)
+
+                # 1d. Non-zero agent exit (124 timeout / 1 failure) must NOT be treated as success
+                fail_cmd = tmp_path / "fail_agy.cmd"
+                fail_cmd.write_text("@echo off\r\nexit /b 124\r\n", encoding="utf-8")
+                ok_fail, msg_fail = vw.poll_once(
+                    work, state_dir, logger, dry_run=False, agy_exe=str(fail_cmd),
+                    allow_headless_dispatch=True, allow_edit_dispatch=True,
+                )
+                self.assertFalse(ok_fail)
+                self.assertIn("agent_failed", msg_fail)
+
+                # Reset state & TASKS.md back to READY for controlled success test
+                (state_dir / "state.json").unlink(missing_ok=True)
+                t_reset = (work / "TASKS.md").read_text(encoding="utf-8").replace("**Status:** IN PROGRESS", "**Status:** READY")
+                (work / "TASKS.md").write_text(t_reset, encoding="utf-8")
+                subprocess.run(["git", "-C", str(work), "add", "TASKS.md"], check=True)
+                subprocess.run(["git", "-C", str(work), "commit", "-m", "reset VAI-099"], check=True, capture_output=True)
+                subprocess.run(["git", "-C", str(work), "push", "origin", vw.EXPECTED_BRANCH], check=True, capture_output=True)
+
                 # 2. Controlled mock agy script that verifies no --dangerously-skip-permissions,
-                # updates AI_REPORT.md + TASKS.md -> REVIEW, and pushes.
+                # updates AI_REPORT.md (referencing Target SHA) + TASKS.md -> REVIEW, and pushes.
                 count_file = tmp_path / "dispatch_count.txt"
                 mock_cmd = tmp_path / "mock_agy.cmd"
                 mock_py = tmp_path / "mock_agy.py"
@@ -138,7 +168,7 @@ cf.write_text(str(n))
 repo = pathlib.Path(r"{work}")
 t = (repo / "TASKS.md").read_text(encoding="utf-8").replace("**Status:** IN PROGRESS", "**Status:** REVIEW")
 (repo / "TASKS.md").write_text(t, encoding="utf-8")
-(repo / "AI_REPORT.md").write_text("VAI-099 PASS\\n", encoding="utf-8")
+(repo / "AI_REPORT.md").write_text("VAI-099 PASS target={target_sha}\\n", encoding="utf-8")
 subprocess.run(["git", "-C", str(repo), "add", "TASKS.md", "AI_REPORT.md"], check=True)
 subprocess.run(["git", "-C", str(repo), "commit", "-m", "report VAI-099"], check=True)
 subprocess.run(["git", "-C", str(repo), "push", "origin", "{vw.EXPECTED_BRANCH}"], check=True)
@@ -148,7 +178,10 @@ print("MOCK_AGY_DONE")
                 )
                 mock_cmd.write_text(f'@echo off\r\n"{sys.executable}" "{mock_py}" %*\r\n', encoding="utf-8")
 
-                ok_run, msg_run = vw.poll_once(work, state_dir, logger, dry_run=False, agy_exe=str(mock_cmd))
+                ok_run, msg_run = vw.poll_once(
+                    work, state_dir, logger, dry_run=False, agy_exe=str(mock_cmd),
+                    allow_headless_dispatch=True, allow_edit_dispatch=True,
+                )
                 self.assertTrue(ok_run, msg_run)
                 self.assertIn("confirmed VAI-099 -> REVIEW", msg_run)
                 self.assertEqual(count_file.read_text(), "1")

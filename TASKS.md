@@ -150,7 +150,7 @@ For each dispatched task:
 
 ## VAI-007 — Make Antigravity headless dispatch reliable and least-privilege
 
-**Status:** READY  
+**Status:** BLOCKED  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Executor:** `ANTIGRAVITY_LOCAL_IMPLEMENTATION`  
 **Dispatch:** `MANUAL_BOOTSTRAP`  

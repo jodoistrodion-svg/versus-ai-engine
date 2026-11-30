@@ -366,6 +366,7 @@ def dispatch_antigravity(
     agy_exe: str = "agy",
     timeout_sec: int = AGENT_TIMEOUT_SEC,
     branch: str = EXPECTED_BRANCH,
+    mode: str = "plan",
 ) -> tuple[int, Path]:
     runs_dir = state_dir / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
@@ -379,7 +380,7 @@ def dispatch_antigravity(
         "--add-dir",
         str(repo_dir),
         "--mode",
-        "accept-edits",
+        mode,
         "--print-timeout",
         f"{timeout_sec}s",
         "--output-format",
@@ -397,6 +398,7 @@ def confirm_completion_on_remote(
     repo_dir: Path,
     task_id: str,
     pre_dispatch_sha: str,
+    target_sha: str = "",
     branch: str = EXPECTED_BRANCH,
 ) -> tuple[bool, str]:
     fetch = run_cmd(["git", "fetch", "origin", branch], cwd=repo_dir, timeout=GIT_TIMEOUT_SEC)
@@ -417,6 +419,12 @@ def confirm_completion_on_remote(
         return False, f"{task_id} missing from remote TASKS.md"
     if t.status not in {"REVIEW", "BLOCKED"}:
         return False, f"{task_id} remote status is {t.status}, expected REVIEW or BLOCKED"
+
+    if target_sha:
+        show_report = run_cmd(["git", "show", f"origin/{branch}:AI_REPORT.md"], cwd=repo_dir)
+        if show_report.returncode != 0 or target_sha[:7].lower() not in show_report.stdout.lower():
+            return False, f"remote AI_REPORT.md does not reference Target SHA {target_sha[:7]}"
+
     return True, f"confirmed {task_id} -> {t.status} at {remote_head[:7]}"
 
 
@@ -427,6 +435,8 @@ def poll_once(
     dry_run: bool = False,
     agy_exe: str = "agy",
     agent_timeout: int = AGENT_TIMEOUT_SEC,
+    allow_headless_dispatch: bool = False,
+    allow_edit_dispatch: bool = False,
 ) -> tuple[bool, str]:
     """Execute one watcher poll/dispatch cycle. Returns (ok, summary)."""
     state = load_state(state_dir)
@@ -455,7 +465,7 @@ def poll_once(
 
     candidate: TaskEntry | None = None
     for t in tasks:
-        eligible, why = is_dispatchable(t, dispatched, EXPECTED_BRANCH)
+        eligible, _why = is_dispatchable(t, dispatched, EXPECTED_BRANCH)
         if eligible:
             if not verify_target_sha_on_remote(repo_dir, t.target_sha, EXPECTED_BRANCH):
                 logger.log("WARN", f"{t.task_id}: Target SHA {t.target_sha} not found on origin/{EXPECTED_BRANCH}")
@@ -477,6 +487,30 @@ def poll_once(
         )
         logger.log("INFO", msg)
         return True, msg
+
+    if not allow_headless_dispatch:
+        msg = (
+            f"headless_dispatch_disabled: {candidate.task_id} detected, "
+            "but unattended agy -p dispatch is disabled until headless smoke test passes"
+        )
+        state["last_status"] = "blocked_headless_disabled"
+        state["last_error"] = msg
+        save_state(state_dir, state)
+        logger.log("WARN", msg)
+        return False, msg
+
+    if candidate.executor == "ANTIGRAVITY_LOCAL_VERIFY" and not allow_edit_dispatch:
+        msg = (
+            f"blocked_permission_mode: {candidate.task_id} requires LOCAL_VERIFY, "
+            "refusing unattended --mode accept-edits without explicit approval"
+        )
+        state["last_status"] = "blocked_permission_mode"
+        state["last_error"] = msg
+        save_state(state_dir, state)
+        logger.log("WARN", msg)
+        return False, msg
+
+    dispatch_mode = "accept-edits" if allow_edit_dispatch else "plan"
 
     synced, sync_msg = sync_ff_only(repo_dir, EXPECTED_BRANCH)
     if not synced:
@@ -506,13 +540,26 @@ def poll_once(
     state["last_error"] = None
     save_state(state_dir, state)
 
-    logger.log("INFO", f"Dispatching {candidate.task_id} (rev={candidate.revision}, target={candidate.target_sha})")
+    logger.log("INFO", f"Dispatching {candidate.task_id} (rev={candidate.revision}, target={candidate.target_sha}, mode={dispatch_mode})")
     exit_code, run_log = dispatch_antigravity(
-        repo_dir, state_dir, candidate, agy_exe=agy_exe, timeout_sec=agent_timeout
+        repo_dir, state_dir, candidate, agy_exe=agy_exe, timeout_sec=agent_timeout, mode=dispatch_mode
     )
     logger.log("INFO", f"{candidate.task_id} agent exited with code {exit_code}; log={run_log}")
 
-    confirmed, conf_msg = confirm_completion_on_remote(repo_dir, candidate.task_id, pre_sha, EXPECTED_BRANCH)
+    if exit_code != 0:
+        err_msg = f"agent_failed: {candidate.task_id} exited with code {exit_code} (log={run_log})"
+        dispatched[dedup_key]["completed_at"] = utc_now()
+        dispatched[dedup_key]["exit_code"] = exit_code
+        dispatched[dedup_key]["status"] = "failed"
+        state["last_status"] = "agent_failed"
+        state["last_error"] = err_msg
+        save_state(state_dir, state)
+        logger.log("ERROR", err_msg)
+        return False, err_msg
+
+    confirmed, conf_msg = confirm_completion_on_remote(
+        repo_dir, candidate.task_id, pre_sha, target_sha=candidate.target_sha, branch=EXPECTED_BRANCH
+    )
     dispatched[dedup_key]["completed_at"] = utc_now()
     dispatched[dedup_key]["exit_code"] = exit_code
     dispatched[dedup_key]["remote_confirmation"] = conf_msg
@@ -521,7 +568,6 @@ def poll_once(
     save_state(state_dir, state)
 
     if confirmed:
-        # Fast-forward local checkout to the agent's pushed report commit
         sync_ff_only(repo_dir, EXPECTED_BRANCH)
         logger.log("INFO", f"Completion verified: {conf_msg}. Returning to idle.")
         return True, conf_msg
@@ -541,7 +587,14 @@ def cmd_daemon(args: argparse.Namespace) -> int:
         while True:
             try:
                 ok, summary = poll_once(
-                    repo_dir, state_dir, logger, dry_run=False, agy_exe=args.agy, agent_timeout=args.agent_timeout
+                    repo_dir,
+                    state_dir,
+                    logger,
+                    dry_run=False,
+                    agy_exe=args.agy,
+                    agent_timeout=args.agent_timeout,
+                    allow_headless_dispatch=args.enable_headless_dispatch,
+                    allow_edit_dispatch=args.allow_edit_dispatch,
                 )
             except Exception as exc:
                 ok, summary = False, f"unexpected poll error: {exc}"
@@ -699,6 +752,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--interval", type=int, default=DEFAULT_POLL_INTERVAL_SEC)
     p.add_argument("--agy", default="agy")
     p.add_argument("--agent-timeout", type=int, default=AGENT_TIMEOUT_SEC)
+    p.add_argument("--enable-headless-dispatch", action="store_true", default=False)
+    p.add_argument("--allow-edit-dispatch", action="store_true", default=False)
 
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("daemon")
@@ -726,8 +781,14 @@ def main() -> int:
         lock_path = acquire_lock(state_dir, logger)
         try:
             ok, summary = poll_once(
-                repo_dir, state_dir, logger, dry_run=(args.command == "dry-run"),
-                agy_exe=args.agy, agent_timeout=args.agent_timeout
+                repo_dir,
+                state_dir,
+                logger,
+                dry_run=(args.command == "dry-run"),
+                agy_exe=args.agy,
+                agent_timeout=args.agent_timeout,
+                allow_headless_dispatch=args.enable_headless_dispatch,
+                allow_edit_dispatch=args.allow_edit_dispatch,
             )
             print(summary)
             return 0 if ok else 1
