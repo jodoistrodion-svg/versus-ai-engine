@@ -7,7 +7,6 @@
   "homepage": "https://versus69.duckdns.org",
   "main": "./out/main/index.js",
   "scripts": {
-    "preinstall": "npm --prefix ../../packages/proto-ts install --no-audit --no-fund && npm --prefix ../../packages/proto-ts run build",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
