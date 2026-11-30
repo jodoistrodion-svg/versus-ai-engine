@@ -142,7 +142,49 @@ For each dispatched task:
 
 ## Backlog (not authorized until promoted to READY)
 
-- **VAI-002:** Audit IPC sender/frame validation and apply a consistent trusted-renderer guard.
+## VAI-002 — Enforce trusted Electron IPC sender and frame validation
+
+**Status:** READY  
+**Branch:** `work/agent-coordination-and-oauth-hardening`  
+**Executor:** `ANTIGRAVITY_LOCAL_VERIFY`  
+**Dispatch:** `MANUAL_BOOTSTRAP`  
+**Target SHA:** `8242b4370f76b465bbbb5787a73bdfd8f38a3415`  
+**Technical owner:** Versus  
+**Priority:** P0 — desktop security boundary
+
+### Implementation by Versus
+
+- Added `apps/desktop/src/main/ipcSecurity.ts` with a shared fail-closed IPC sender/frame check.
+- Routed all 33 `ipcMain.handle` registrations in `ipcHandlers.ts` through one guarded registration function.
+- Require a live application window, the exact owning `webContents`, and its main frame.
+- In development, require the configured renderer origin and pathname. In packaged builds, require the exact built `renderer/index.html` file.
+- Publish `mainWindow` before loading the renderer so its first legitimate IPC calls are not rejected; clear and destroy the window if loading fails.
+- Added isolated tests for valid development/packaged URLs, unexpected origins/paths/files, subframes, destroyed windows and mismatched senders.
+
+### Local verification
+
+Run from `apps/desktop`:
+
+1. `npm run test:ipc-security`
+2. `npm run typecheck`
+
+If the typecheck reports unresolved `@versus/proto-ts` declarations, first run `npm run build` in `packages/proto-ts`, then repeat the desktop typecheck. Report exact commands, exit codes, toolchain versions and tested HEAD. Do not modify product source during this verification task.
+
+### Acceptance criteria
+
+- All 33 IPC invoke handlers are guarded through the shared validator.
+- Calls from a different WebContents, a subframe, a destroyed window, an unexpected development URL or a non-bundled packaged file are rejected.
+- The legitimate renderer can invoke IPC during initial page startup.
+- `npm run test:ipc-security` passes.
+- Desktop typecheck passes, or any remaining unrelated failure is reproduced with exact diagnostics.
+- No renderer API contracts, permissions or production settings are weakened.
+- Report results against the exact Target SHA and set this task to REVIEW or BLOCKED.
+
+### Out of scope
+
+- Broad IPC payload redesign.
+- Renderer API changes.
+- Main merge, deployment, production changes or permission bypass.
 - **VAI-003:** Review public Gateway TLS configuration and remove legacy IP/certificate pinning only with a verified hostname/certificate migration path.
 - **VAI-004:** Establish fast CI checks for Go Gateway, Go Local Agent, Desktop and Python AI Core without triggering expensive end-to-end tests on every documentation-only change.
 - **VAI-005:** Review release signing and update publisher verification.
