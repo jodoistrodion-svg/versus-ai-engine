@@ -19,8 +19,9 @@ Legacy `README.md` and `PROJECT_MASTER_SPECIFICATION.md` may describe earlier v1
 
 ## 2. Roles and ownership
 
-- **Versus / technical lead:** owns architecture, task decomposition, security decisions, review of diffs, and acceptance criteria. Publishes actionable work in `TASKS.md`, reviews Antigravity reports, and decides the next task.
-- **Antigravity / local executor:** works in the user's local checkout, performs bounded implementation and fast local verification, commits only to the assigned working branch, and writes evidence to `AI_REPORT.md`. It must not invent a task or broaden scope.
+- **Versus / technical lead and primary implementer:** performs all work available through the GitHub/browser tools: repository inspection, architecture, code edits, documentation, focused diffs, commits/PR updates where supported, and review. Publishes precise local verification tasks in `TASKS.md` and consumes Antigravity's evidence before deciding the next change. Do not delegate ordinary browser-capable coding to Antigravity merely to avoid doing it here.
+- **Antigravity / local hardware verifier:** operates on the owner's actual Windows checkout and hardware. Its default responsibility is to pull/review Versus-authored changes, run local builds/tests, exercise desktop/device/OS-specific behavior, capture factual evidence, and publish results in `AI_REPORT.md` and task status. It must not independently redesign or modify product source code unless a task explicitly grants a narrow local implementation scope.
+- **Local Watcher / dispatcher:** runs on the owner's Windows workstation, watches the assigned GitHub branch and task queue, and launches Antigravity only for an explicit local-verification or hardware task published by Versus. It does not make engineering decisions, write product code, merge, deploy, or treat arbitrary commits as instructions.
 - **Google AI Studio:** media generation only when requested by the technical lead. It does not edit source code or make architectural decisions. Generated assets must be reviewed before being added.
 - **Owner:** relays short coordination commands and handles actions requiring local UI, external accounts, credentials or explicit approval.
 
@@ -28,16 +29,16 @@ Agents communicate through GitHub files and commits. Do not assume real-time acc
 
 ## 3. Mandatory work loop
 
-1. Read this file, `GEMINI.md`, `TASKS.md`, relevant nested agent instructions, and current `AI_REPORT.md`.
-2. Check the current branch, HEAD, working tree and recent commits before editing. Never overwrite uncommitted user work.
-3. Work only on the task explicitly marked **READY** in `TASKS.md`. If no task is READY, report that and stop; do not create a new scope.
-4. Inspect the implementation and its callers/tests before changing it. Do not assume old reports or summaries describe the current code.
-5. Make the smallest coherent change. Preserve existing behavior and public contracts unless the task explicitly changes them.
-6. Run fast, targeted checks first. Run broader tests only when the diff or task requires them.
-7. Review the final diff for unrelated changes, secrets, generated noise and accidental file churn.
-8. Commit to the assigned working branch using a descriptive conventional commit. Never commit directly to `main`, force-push, or merge a PR unless explicitly authorized.
-9. Update `AI_REPORT.md` with actual commands, outcomes, commit SHA and unresolved issues. Never claim a check passed if it was skipped or did not run.
-10. Update task status in `TASKS.md` to **REVIEW** after implementation; only the technical lead marks it **DONE**.
+1. Versus first performs all browser/GitHub-capable inspection, edits and review directly. Antigravity is not the default coding delegate.
+2. For a task requiring local hardware, Windows, Electron runtime, physical devices, local credentials or builds unavailable to Versus, Versus publishes a scoped **LOCAL VERIFY** task in `TASKS.md` with exact commit SHA, commands, expected outcomes and evidence requested.
+3. The Watcher launches Antigravity only when it detects that explicit task as newly `READY`. It must not trigger on arbitrary branch commits, `IN PROGRESS`, `REVIEW` or documentation changes alone.
+4. Antigravity reads this file, `GEMINI.md`, `TASKS.md`, relevant nested instructions and `AI_REPORT.md`; checks branch, HEAD and worktree; then performs only the authorized local verification.
+5. Antigravity must not change product source files during a LOCAL VERIFY task. If a test exposes a defect, report reproduction steps, logs (with secrets redacted), affected files/lines and a minimal suggested fix. Wait for Versus to implement or explicitly authorize a narrow local fix.
+6. Run only the requested targeted checks. Do not launch the full multi-service integration suite unless explicitly required.
+7. Review any permitted changes for unrelated files, secrets and generated noise.
+8. Commit only authorized report/queue changes to the assigned branch. Never commit directly to `main`, force-push, merge or deploy.
+9. Update `AI_REPORT.md` with actual commands, outcomes, machine/OS/toolchain details, evidence, commit SHA and unresolved issues. Never claim a check passed if skipped.
+10. Set the task to **REVIEW** when evidence is ready, or **BLOCKED** with a concrete reason. Only Versus marks tasks **DONE**.
 
 ## 4. Change discipline
 
