@@ -166,47 +166,29 @@ func (s *GatewayGRPCServer) StreamChatCompletion(req *versusv1.ChatCompletionReq
 		return status.Errorf(codes.Internal, "quota check: %v", err)
 	}
 
-	result, err := s.fed.ChatCompletion(stream.Context(), req)
+	result, err := s.fed.ChatCompletionStream(stream.Context(), req, func(delta string) error {
+		return stream.Send(&versusv1.ChatCompletionChunk{
+			RequestId:    req.GetSessionId(),
+			Model:        req.GetModel(),
+			DeltaContent: delta,
+		})
+	})
 	if err != nil {
-		return status.Errorf(codes.Unavailable, "federation chat completion failed: %v", err)
+		return status.Errorf(codes.Unavailable, "federation streaming chat completion failed: %v", err)
 	}
 	if extraTokens := int64(result.PromptTokens + result.CompletionTokens - 1); extraTokens > 0 {
 		_ = s.authSvc.Store().ConsumeTokenQuota(context.Background(), claims.Sub, extraTokens)
 	}
 
-	chunks := splitUTF8Chunks(result.Content, streamChunkRuneSize)
-	if len(chunks) == 0 {
-		return stream.Send(&versusv1.ChatCompletionChunk{
-			RequestId:        result.ID,
-			Model:            result.Model,
-			ProviderSlug:     result.ProviderSlug,
-			DeltaContent:     "",
-			FinishReason:     result.FinishReason,
-			Done:             true,
-			PromptTokens:     result.PromptTokens,
-			CompletionTokens: result.CompletionTokens,
-		})
-	}
-
-	for i, delta := range chunks {
-		isLast := i == len(chunks)-1
-		chunk := &versusv1.ChatCompletionChunk{
-			RequestId:    result.ID,
-			Model:        result.Model,
-			ProviderSlug: result.ProviderSlug,
-			DeltaContent: delta,
-			Done:         isLast,
-		}
-		if isLast {
-			chunk.FinishReason = result.FinishReason
-			chunk.PromptTokens = result.PromptTokens
-			chunk.CompletionTokens = result.CompletionTokens
-		}
-		if err := stream.Send(chunk); err != nil {
-			return err
-		}
-	}
-	return nil
+	return stream.Send(&versusv1.ChatCompletionChunk{
+		RequestId:        result.ID,
+		Model:            result.Model,
+		ProviderSlug:     result.ProviderSlug,
+		FinishReason:     result.FinishReason,
+		Done:             true,
+		PromptTokens:     result.PromptTokens,
+		CompletionTokens: result.CompletionTokens,
+	})
 }
 
 func (s *GatewayGRPCServer) WebSearch(ctx context.Context, req *versusv1.WebSearchRequest) (*versusv1.WebSearchResponse, error) {
