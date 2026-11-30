@@ -56,66 +56,88 @@ A review of the current desktop implementation found that `completeOAuthCodeExch
 ---
 
 
-## VAI-006 — Build a local GitHub task watcher for Antigravity
+## VAI-006 — Build the local GitHub Watcher for Versus-directed hardware verification
 
 **Status:** READY  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
-**Owner:** Antigravity (local implementation); Versus (architecture and review)  
-**Priority:** P1 — agent workflow automation
+**Executor:** Antigravity (local watcher implementation and local verification)  
+**Technical owner:** Versus  
+**Priority:** P1 — agent coordination infrastructure
 
-### Goal
+### Correct operating model
 
-Implement a persistent, low-risk watcher on the owner's Windows workstation. It polls the assigned GitHub working branch and automatically launches Antigravity CLI for a newly published task when, and only when, that task is explicitly marked `READY` in the remote `TASKS.md`. This removes the need for the owner to manually copy each new Versus prompt into Antigravity.
+Versus is the primary engineer and technical lead. Versus must do everything feasible through repository/GitHub/browser access: inspect source, design changes, edit files, prepare patches, commit/publish changes where supported, review diffs, and create precise verification tasks.
 
-### Required discovery before implementation
+Antigravity is the local machine and hardware executor. It receives a Versus-authored task from GitHub, synchronizes the exact target revision, runs builds/tests and checks that require the owner's Windows machine, Electron runtime, local environment or physical hardware, then reports factual evidence back through GitHub. It is not the default primary coder and must not independently invent implementation work.
 
-- Confirm the installed Antigravity CLI executable and version (`agy --version` / `agy --help` as supported).
-- Confirm the documented headless invocation works locally: `agy -p "<prompt>" --output-format json`. Do not assume the CLI exists or that the app's interactive UI can be driven.
-- Confirm Windows startup/background mechanism available on this machine. Prefer a per-user Windows Task Scheduler logon task over a Windows service.
-- If the CLI/headless mode or safe background launch is unavailable, do not fake a daemon. Report the exact blocker and propose the smallest supported alternative.
+The Local Watcher is the bridge between them. It continuously watches the assigned GitHub branch and automatically dispatches Antigravity only when Versus publishes a new task marked READY for local execution. The owner should not have to manually copy prompts between systems.
 
-### Watcher behavior
+### Required discovery
 
-- Watch only this repository and the configured branch: `work/agent-coordination-and-oauth-hardening`. Never watch or execute tasks from `main`.
-- Poll the remote branch (reasonable default: 30–60 seconds) using the existing Git remote credential helper. Do not embed, print, store in source, or request a GitHub token.
-- Read the remote `TASKS.md`; launch only one task whose status changed to `READY` in a newly observed remote commit. The task must have a stable ID and explicit scope/acceptance criteria.
-- Before launch, verify the local checkout is on the configured branch and has a clean worktree. Fast-forward from origin only when safe. If dirty, on another branch, diverged, or conflicted, stop and log a clear blocked state; never stash, reset, clean, force checkout, or overwrite user work.
-- Acquire an exclusive process lock so two watcher instances or duplicate polls cannot launch parallel agents.
-- Mark the task `IN PROGRESS` in the shared queue before execution, using a focused commit on the same branch. If that cannot be done safely, do not launch.
-- Launch Antigravity headlessly with a prompt directing it to read `AGENTS.md`, `GEMINI.md`, `TASKS.md`, and `AI_REPORT.md`, then execute only the selected READY task under the existing protocol.
-- Never use `--dangerously-skip-permissions`. Use the narrowest supported Antigravity permission mode and scoped allow rules; actions needing unavailable approval must fail visibly rather than being silently treated as success.
-- Capture exit code and structured output. Do not treat exit code 0 alone as task success: verify the remote branch contains a new report/commit and task status is `REVIEW` or `BLOCKED`.
-- After one attempt for a task ID + READY revision, do not retry-loop. Wait for a new task revision or explicit manual retry/reset.
-- When the agent reports `REVIEW` or `BLOCKED`, release the run lock and return to idle polling. Never merge PRs, deploy, change production, or mark tasks `DONE`.
-- Provide explicit commands to install/start, stop, status, view logs, and uninstall the watcher. Install per-user autostart only after verifying the configuration and documenting it in the report.
+- Inspect the installed Antigravity CLI and confirm supported version, non-interactive/headless execution, output capture and permission controls from its local help/documentation.
+- Verify a harmless, bounded CLI smoke test. Do not assume a command or permission flag exists.
+- Verify Windows Task Scheduler per-user logon startup, stop/status/logging and uninstall behavior.
+- If safe unattended dispatch is not supported, implement only the verified watcher/dry-run portion and report the exact limitation. Never pretend an interactive-only app is running headlessly.
 
-### Reliability and security requirements
+### Watcher dispatch protocol
 
-- Use a bounded network timeout, exponential backoff, and clear offline/authentication handling.
-- Do not execute arbitrary shell text from TASKS.md. Treat it as task description only; Antigravity must follow repository agent policy and the task's explicit scope.
-- Do not log tokens, credential-helper output, secrets, or private user data.
-- Do not run multiple agents concurrently. Do not let the watcher consume its own `IN PROGRESS` / `REVIEW` commits as new READY work.
-- Handle stale locks safely; never kill unrelated processes.
-- Keep watcher code/config/logs out of the desktop app runtime and release artifacts unless explicitly justified.
-- Keep implementation small, documented, and easy to disable. No broad refactors or unrelated fixes.
+- Watch only repository `jodoistrodion-svg/versus-ai-engine` and branch `work/agent-coordination-and-oauth-hardening`; never dispatch work from `main`.
+- Poll the remote branch at a bounded interval (default 30–60 seconds), using existing Git credential helpers. No embedded tokens, secrets, or credential output.
+- Parse `TASKS.md` as structured task metadata. Dispatch only a newly observed task with a stable ID, a new task revision, **Status: READY**, and **Executor: ANTIGRAVITY_LOCAL_VERIFY** (or a separately explicit, narrowly authorized local implementation executor).
+- The task must name the exact target commit SHA from Versus, verification commands, acceptance criteria and evidence expected. Ignore arbitrary commit messages, code changes, report changes, old READY tasks and watcher-generated commits as triggers.
+- Before dispatch, verify expected local repository, branch, exact synchronization path and clean worktree. Fast-forward only if safe. On dirty worktree, wrong branch, divergence, conflict, network/auth failure or missing target SHA, fail closed and log a clear state. Never stash, reset, clean, force checkout or overwrite user work.
+- Use an exclusive lock and durable task-ID + revision deduplication. Exactly one dispatch per READY revision. No duplicate concurrent agents and no retry loop. Retry only on a new task revision or explicit Versus-issued retry token.
+- Mark task IN PROGRESS before launching, without losing the Versus-authored task instructions. Watcher status updates must be narrow and must not trigger itself.
+- Launch Antigravity in its verified supported headless mode with a bounded timeout and captured output. Do not use `--dangerously-skip-permissions`; use least privilege. If an approval is required, surface it rather than bypassing it.
+- Antigravity must read AGENTS.md, GEMINI.md, TASKS.md and AI_REPORT.md, then perform the exact local verification. In LOCAL VERIFY mode it must not modify product source files. Defects are reported to Versus for browser-side implementation. Local source edits require a separate explicit task.
+- Treat the agent process exit code as one signal only. Completion requires a fresh GitHub report/commit and task state REVIEW or BLOCKED, tied to the requested target SHA.
+- After REVIEW/BLOCKED, return to idle polling. Never merge PRs, deploy, mark DONE, modify production, or make engineering decisions.
+- Provide documented commands for install/start, stop, status, logs and uninstall. Prefer per-user Windows Task Scheduler over a Windows service. Autostart installation must be explicit, verified and easy to disable.
+
+### Reliability and safety
+
+- Bounded network/process timeouts, exponential backoff, offline/auth failure handling and readable status.
+- Never execute arbitrary shell commands embedded in task text. Only run a controlled dispatcher invocation; the agent follows repo policy and the scoped task.
+- No token/secret/private-data logging. Redact sensitive output before writing AI_REPORT.md.
+- Stale-lock recovery must verify process identity; never kill unrelated processes.
+- Keep watcher implementation and state outside desktop app runtime/release artifacts.
+- Do not change main, merge, deploy, alter production, change credentials, or bypass permissions.
+- Small, documented implementation. No broad refactors.
+
+### Antigravity verification/reporting behavior
+
+For each dispatched task:
+1. Record task ID/revision, target SHA, local starting HEAD, branch, dirty state, Windows version, Antigravity CLI version and relevant toolchain versions.
+2. Fetch/synchronize only the assigned branch and target revision, safely.
+3. Run only the listed targeted checks plus explicitly requested local runtime/hardware checks.
+4. For Electron/desktop, launch the actual local build when requested and report observed behavior, not just compilation.
+5. For hardware/device checks, identify the device/model and test procedure where available; do not claim hardware validation if no device was attached.
+6. Report exact commands, exit codes, PASS/FAIL/NOT RUN, concise relevant logs, screenshots only when useful and safe, and tested commit SHA.
+7. If failure is found, stop before source edits; provide reproduction steps and a minimal proposed fix for Versus.
+8. Commit/push the report and status update to the assigned branch; set task REVIEW or BLOCKED.
 
 ### Acceptance criteria
 
-- A documented dry-run mode detects a new remote READY task without launching Antigravity.
-- A controlled test proves one READY revision triggers exactly one headless Antigravity run.
-- IN PROGRESS, REVIEW, BLOCKED, old READY revisions, and unrelated branch commits do not trigger a run.
-- Dirty worktree / wrong branch / offline / auth failure all fail closed with actionable status.
-- Duplicate watcher instances cannot start parallel runs.
-- Agent completion is verified from GitHub state, not guessed from process output.
-- Windows per-user startup, stop, status, logs, and uninstall procedures are documented and verified where possible.
-- No secrets are added; no main merge or deployment occurs.
-- Update `AI_REPORT.md` with exact commands, environment, results, limitations, and commit SHA; set VAI-006 to `REVIEW`.
+- Dry-run detects a newly published READY + ANTIGRAVITY_LOCAL_VERIFY task and shows the planned dispatch without launching an agent.
+- A controlled test proves one new task revision dispatches exactly one Antigravity run.
+- Ordinary code commits, watcher status commits, report commits, old READY tasks and non-READY states do not dispatch.
+- The dispatched agent receives the exact Versus-authored task and target SHA from GitHub.
+- Local verification mode prevents unauthorized product source changes and reports defects back to Versus.
+- Dirty worktree, wrong branch, divergence, offline/auth failure and missing target SHA fail closed with actionable status.
+- Duplicate watcher instances cannot launch parallel agents.
+- A REVIEW/BLOCKED report is confirmed from GitHub before the watcher returns to idle.
+- Windows per-user startup, stop, status, logs and uninstall are documented and verified where possible.
+- No secrets are added; no main merge, deployment or production action occurs.
+- AI_REPORT.md contains exact environment, commands, outcomes, limitations and commit SHA.
 
 ### Out of scope
 
-- Autonomous merge to main, deployment, production changes, credential creation, or permission bypass.
-- A GitHub-hosted workflow that cannot access the owner's local checkout.
-- Modifying Antigravity application internals or relying on undocumented private APIs.
+- Making Antigravity the primary architect or default source-code implementer.
+- Autonomous merge, deployment, production changes or permission bypass.
+- GitHub-hosted runners as a substitute for testing the owner's actual local hardware.
+- Modifying Antigravity internals or relying on undocumented APIs.
+
+---
 
 ## Backlog (not authorized until promoted to READY)
 
