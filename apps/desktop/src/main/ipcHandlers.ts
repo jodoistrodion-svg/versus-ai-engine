@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import {
   IPC_CHANNELS,
@@ -13,6 +12,7 @@ import {
   type WebSearchInput
 } from '../shared/ipc';
 import type { LocalAgentSupervisor } from './agentSupervisor';
+import { assertTrustedIpcSender } from './ipcSecurity';
 import {
   DEFAULT_VPS_PUBLIC_URL,
   type CloudGatewayBridge
@@ -28,43 +28,6 @@ export interface IPCHandlerDeps {
 }
 
 const AUTH_SECRET_NS = 'auth';
-
-function assertTrustedIpcSender(event: IpcMainInvokeEvent, getWindow: () => BrowserWindow | null): void {
-  const win = getWindow();
-  const frame = event.senderFrame;
-  if (
-    !win ||
-    win.isDestroyed() ||
-    event.sender !== win.webContents ||
-    !frame ||
-    frame !== win.webContents.mainFrame
-  ) {
-    throw new Error('Rejected IPC call from an untrusted renderer');
-  }
-
-  const devServerUrl = process.env['ELECTRON_RENDERER_URL'];
-  if (devServerUrl) {
-    try {
-      const expected = new URL(devServerUrl);
-      const actual = new URL(frame.url);
-      if (actual.origin === expected.origin && actual.pathname === expected.pathname) return;
-    } catch {
-      // Reject malformed or non-URL renderer locations below.
-    }
-    throw new Error('Rejected IPC call from an unexpected renderer URL');
-  }
-
-  try {
-    const actualPath = path.resolve(fileURLToPath(frame.url));
-    const expectedPath = path.resolve(__dirname, '../renderer/index.html');
-    const normalize = (value: string): string =>
-      process.platform === 'win32' ? value.toLowerCase() : value;
-    if (normalize(actualPath) === normalize(expectedPath)) return;
-  } catch {
-    // Reject non-file URLs and malformed file URLs.
-  }
-  throw new Error('Rejected IPC call from an unexpected renderer file');
-}
 
 function assertNonEmptyString(val: unknown, field: string): string {
   if (typeof val !== 'string' || !val.trim()) {
@@ -200,7 +163,12 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     listener: (event: IpcMainInvokeEvent, ...args: any[]) => unknown
   ): void => {
     ipcMain.handle(channel, (event, ...args) => {
-      assertTrustedIpcSender(event, getWindow);
+      assertTrustedIpcSender(
+        event,
+        getWindow(),
+        process.env['ELECTRON_RENDERER_URL'],
+        path.resolve(__dirname, '../renderer/index.html')
+      );
       return listener(event, ...args);
     });
   };
