@@ -206,14 +206,22 @@ async function createMainWindow(): Promise<BrowserWindow> {
     }
   });
 
-  const devUrl = process.env['ELECTRON_RENDERER_URL'];
-  if (!app.isPackaged && devUrl) {
-    await win.loadURL(devUrl);
-  } else {
-    await win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  // Publish the BrowserWindow before loading the renderer so its first IPC calls
+  // can be authenticated against the active main frame.
+  mainWindow = win;
+  try {
+    const devUrl = process.env['ELECTRON_RENDERER_URL'];
+    if (!app.isPackaged && devUrl) {
+      await win.loadURL(devUrl);
+    } else {
+      await win.loadFile(path.join(__dirname, '../renderer/index.html'));
+    }
+  } catch (error) {
+    if (mainWindow === win) mainWindow = null;
+    win.destroy();
+    throw error;
   }
 
-  mainWindow = win;
   return win;
 }
 
