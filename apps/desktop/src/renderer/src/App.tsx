@@ -3,6 +3,7 @@ import type {
   AuthCallbackDTO,
   PermissionDecisionValue,
   PermissionPromptDTO,
+  SyncMessageDTO,
   UpdateStatusDTO,
   UserProfileDTO
 } from '../../shared/ipc';
@@ -24,6 +25,59 @@ interface SavedChat {
   messages: ChatUIMessage[];
 }
 
+function getMessageSortKey(message: SyncMessageDTO): number {
+  const normalizedId = message.id.replace(/^u-/, '');
+  const requestTimestamp = normalizedId.match(/^req-(\\d+)$/)?.[1];
+  const timestamp = requestTimestamp ? Number(requestTimestamp) : message.createdAtUnix * 1000;
+  return timestamp * 2 + (message.role === 'user' ? 0 : 1);
+}
+
+function restoreSavedChats(records: SyncMessageDTO[]): SavedChat[] {
+  const grouped = new Map<string, SyncMessageDTO[]>();
+  for (const record of records) {
+    if (!record.sessionId || (record.role !== 'user' && record.role !== 'assistant')) continue;
+    const session = grouped.get(record.sessionId) || [];
+    session.push(record);
+    grouped.set(record.sessionId, session);
+  }
+
+  return [...grouped.entries()]
+    .map(([id, sessionRecords]) => {
+      const ordered = [...sessionRecords].sort((a, b) => getMessageSortKey(a) - getMessageSortKey(b));
+      const messages: ChatUIMessage[] = ordered.map((record) => ({
+        id: record.id,
+        role: record.role as ChatUIMessage['role'],
+        content: record.content,
+        phase: 'ready'
+      }));
+      const firstUserMessage = messages.find((message) => message.role === 'user')?.content || 'Диалог';
+      const title = firstUserMessage.slice(0, 24) + (firstUserMessage.length > 24 ? '...' : '');
+      return { id, title, messages, lastMessageAt: Math.max(...sessionRecords.map((m) => m.createdAtUnix)) };
+    })
+    .sort((a, b) => b.lastMessageAt - a.lastMessageAt)
+    .map(({ lastMessageAt: _lastMessageAt, ...chat }) => chat);
+}
+
+function buildSyncMessages(sessionId: string, messages: ChatUIMessage[]): SyncMessageDTO[] {
+  return messages
+    .filter((message) => message.role === 'user' || (message.phase === 'ready' && message.content.trim().length > 0))
+    .map((message) => {
+      const normalizedId = message.id.replace(/^u-/, '');
+      const requestTimestamp = normalizedId.match(/^req-(\\d+)$/)?.[1];
+      const createdAtUnix = requestTimestamp
+        ? Math.floor(Number(requestTimestamp) / 1000)
+        : Math.floor(Date.now() / 1000);
+      return {
+        id: message.id,
+        sessionId,
+        role: message.role,
+        content: message.content,
+        model: message.role === 'assistant' ? 'auto' : '',
+        createdAtUnix
+      };
+    });
+}
+
 export default function App(): React.ReactElement {
   const [screen, setScreen] = useState<Screen>('login');
   const [tab, setTab] = useState<Tab>('chat');
@@ -38,6 +92,8 @@ export default function App(): React.ReactElement {
   const [savedChats, setSavedChats] = useState<SavedChat[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [activeMessages, setActiveMessages] = useState<ChatUIMessage[]>([]);
+  const [chatSyncUserId, setChatSyncUserId] = useState<string | null>(null);
+  const currentUserId = currentUser?.id || null;
 
   useEffect(() => {
     window.versusAPI
@@ -72,6 +128,60 @@ export default function App(): React.ReactElement {
       unsubUpd();
     };
   }, []);
+
+  useEffect(() => {
+    if (!currentUserId) {
+      setChatSyncUserId(null);
+      return;
+    }
+
+    let cancelled = false;
+    setChatSyncUserId(null);
+    setSavedChats([]);
+    setActiveChatId(null);
+    setActiveMessages([]);
+
+    void window.versusAPI
+      .syncMessages({ sessionId: '' })
+      .then(({ messages }) => {
+        if (cancelled) return;
+        const restored = restoreSavedChats(messages);
+        setSavedChats(restored);
+        if (restored.length > 0) {
+          setActiveChatId(restored[0].id);
+          setActiveMessages(restored[0].messages);
+        }
+      })
+      .catch(() => {
+        // Keep the desktop usable while the cloud sync service is unavailable.
+      })
+      .finally(() => {
+        if (!cancelled) setChatSyncUserId(currentUserId);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserId]);
+
+  useEffect(() => {
+    if (!currentUserId || chatSyncUserId !== currentUserId || !activeChatId || activeMessages.length === 0) {
+      return;
+    }
+
+    const pendingMessages = buildSyncMessages(activeChatId, activeMessages);
+    if (pendingMessages.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      void window.versusAPI
+        .syncMessages({ sessionId: activeChatId, pushMessages: pendingMessages })
+        .catch(() => {
+          // A later message update retries the idempotent upsert.
+        });
+    }, 700);
+
+    return () => window.clearTimeout(timer);
+  }, [activeChatId, activeMessages, chatSyncUserId, currentUserId]);
 
   const handlePermissionDecide = async (id: string, decision: PermissionDecisionValue): Promise<void> => {
     await window.versusAPI.decidePermission({ permissionRequestId: id, decision });
