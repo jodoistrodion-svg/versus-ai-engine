@@ -27,9 +27,9 @@ Verify that `completeOAuthCodeExchange`:
 - uses constant-time comparison after checking equal byte lengths;
 - requires the PKCE verifier and redirect URI from the OS vault;
 - rejects renderer-supplied verifier or redirect URI values if they differ from the stored values;
-- clears one-time OAuth state/verifier/redirect values before exchanging the code;
+- clears one-time OAuth state/verifier/redirect values before exchanging the code, and fails closed if any vault deletion fails;
 - does not accidentally break the existing desktop OAuth callback path.
 
-Run the fastest meaningful checks available (at minimum desktop TypeScript typecheck; add a focused test if it can be done without broad refactoring). Do not claim the real Google OAuth flow was exercised unless it actually was. Review the diff and commit only if the checks pass. Report exact commands and results in `AI_REPORT.md`.
+Run `npm run build` in `packages/proto-ts` first, then `npm run typecheck` in `apps/desktop` to determine whether the reported `@versus/proto-ts` resolution failure is simply an unbuilt local package. Run a focused test if it can be done without broad refactoring. Do not claim the real Google OAuth flow was exercised unless it actually was. Review the diff and commit only if the checks pass. Verify that a failed OS-vault deletion prevents `gateway.exchangeOAuthCode` from running. Report exact commands and results in `AI_REPORT.md`.
 
 If you identify a functional incompatibility with the actual callback flow, report it with the relevant code path and a minimal fix recommendation; do not weaken the state/PKCE requirements to make the test pass.
