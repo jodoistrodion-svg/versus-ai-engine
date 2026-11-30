@@ -209,7 +209,17 @@ export default function App(): React.ReactElement {
     []
   );
 
+  const flushActiveChat = (): void => {
+    if (!currentUserId || chatSyncUserId !== currentUserId || !activeChatId) return;
+    const pushMessages = buildSyncMessages(activeChatId, activeMessages);
+    if (pushMessages.length === 0) return;
+    void window.versusAPI.syncMessages({ sessionId: activeChatId, pushMessages }).catch(() => {
+      // The next message update retries the idempotent upsert.
+    });
+  };
+
   const handleNewChat = (): void => {
+    flushActiveChat();
     setTab('chat');
     setMobileSidebarOpen(false);
     setActiveChatId(null);
@@ -217,6 +227,7 @@ export default function App(): React.ReactElement {
   };
 
   const handleSelectChat = (chat: SavedChat): void => {
+    flushActiveChat();
     setTab('chat');
     setMobileSidebarOpen(false);
     setActiveChatId(chat.id);
@@ -224,6 +235,12 @@ export default function App(): React.ReactElement {
   };
 
   const handleLogout = async (): Promise<void> => {
+    if (currentUserId && chatSyncUserId === currentUserId && activeChatId) {
+      const pushMessages = buildSyncMessages(activeChatId, activeMessages);
+      if (pushMessages.length > 0) {
+        await window.versusAPI.syncMessages({ sessionId: activeChatId, pushMessages }).catch(() => undefined);
+      }
+    }
     try {
       await window.versusAPI.logout();
     } catch {
