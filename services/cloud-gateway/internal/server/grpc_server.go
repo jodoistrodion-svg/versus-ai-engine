@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	versusv1 "github.com/versus-ai/versus/gen/go/versus/v1"
 	"github.com/versus-ai/versus/services/cloud-gateway/internal/auth"
@@ -16,7 +15,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const streamChunkRuneSize = 256
 
 type GatewayGRPCServer struct {
 	versusv1.UnimplementedCloudGatewayServiceServer
@@ -203,28 +201,4 @@ func (s *GatewayGRPCServer) WebSearch(ctx context.Context, req *versusv1.WebSear
 		return nil, status.Errorf(codes.Unavailable, "web search failed: %v", err)
 	}
 	return resp, nil
-}
-
-func splitUTF8Chunks(s string, maxRunes int) []string {
-	if s == "" {
-		return nil
-	}
-	if maxRunes <= 0 {
-		return []string{s}
-	}
-	var out []string
-	start := 0
-	count := 0
-	for idx := range s {
-		if count == maxRunes {
-			out = append(out, s[start:idx])
-			start = idx
-			count = 0
-		}
-		count++
-	}
-	if start < len(s) && utf8.ValidString(s[start:]) {
-		out = append(out, s[start:])
-	}
-	return out
 }
