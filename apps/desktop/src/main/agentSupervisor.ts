@@ -202,6 +202,26 @@ export class LocalAgentSupervisor extends EventEmitter {
     this.grpcAddr = ready.grpc_addr;
     this.wsUrl = ready.ws_url;
     this.client = new LocalAgentServiceClient(this.grpcAddr, grpc.credentials.createInsecure());
+
+    // The child emits its ready payload immediately after binding listeners, while
+    // grpc.Server.Serve runs in a separate goroutine. Do not expose a started
+    // supervisor until the gRPC channel has actually reached READY.
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const deadline = new Date(Date.now() + (this.opts.startupTimeoutMs ?? 12000));
+        this.ensureClient().waitForReady(deadline, (err) => {
+          if (err) {
+            reject(new Error(`local-agent gRPC did not become ready at ${this.grpcAddr}: ${err.message}`));
+          } else {
+            resolve();
+          }
+        });
+      });
+    } catch (err) {
+      await this.stop();
+      throw err;
+    }
+
     this.connectWebSocket();
   }
 
