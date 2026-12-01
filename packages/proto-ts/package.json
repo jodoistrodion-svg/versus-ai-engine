@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "description": "Generated TypeScript Protobuf + gRPC-JS contracts for Versus AI",
+  "files": ["dist"],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
+    "prepare": "npm install --ignore-scripts --no-audit --no-fund && npm run build",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:e2e": "tsc -p tsconfig.test.json && node dist-test/tests/e2e_local_agent.test.js"

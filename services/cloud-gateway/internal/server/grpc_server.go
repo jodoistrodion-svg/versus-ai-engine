@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	versusv1 "github.com/versus-ai/versus/gen/go/versus/v1"
 	"github.com/versus-ai/versus/services/cloud-gateway/internal/auth"
@@ -16,7 +15,6 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-const streamChunkRuneSize = 256
 
 type GatewayGRPCServer struct {
 	versusv1.UnimplementedCloudGatewayServiceServer
@@ -166,47 +164,29 @@ func (s *GatewayGRPCServer) StreamChatCompletion(req *versusv1.ChatCompletionReq
 		return status.Errorf(codes.Internal, "quota check: %v", err)
 	}
 
-	result, err := s.fed.ChatCompletion(stream.Context(), req)
+	result, err := s.fed.ChatCompletionStream(stream.Context(), req, func(delta string) error {
+		return stream.Send(&versusv1.ChatCompletionChunk{
+			RequestId:    req.GetSessionId(),
+			Model:        req.GetModel(),
+			DeltaContent: delta,
+		})
+	})
 	if err != nil {
-		return status.Errorf(codes.Unavailable, "federation chat completion failed: %v", err)
+		return status.Errorf(codes.Unavailable, "federation streaming chat completion failed: %v", err)
 	}
 	if extraTokens := int64(result.PromptTokens + result.CompletionTokens - 1); extraTokens > 0 {
 		_ = s.authSvc.Store().ConsumeTokenQuota(context.Background(), claims.Sub, extraTokens)
 	}
 
-	chunks := splitUTF8Chunks(result.Content, streamChunkRuneSize)
-	if len(chunks) == 0 {
-		return stream.Send(&versusv1.ChatCompletionChunk{
-			RequestId:        result.ID,
-			Model:            result.Model,
-			ProviderSlug:     result.ProviderSlug,
-			DeltaContent:     "",
-			FinishReason:     result.FinishReason,
-			Done:             true,
-			PromptTokens:     result.PromptTokens,
-			CompletionTokens: result.CompletionTokens,
-		})
-	}
-
-	for i, delta := range chunks {
-		isLast := i == len(chunks)-1
-		chunk := &versusv1.ChatCompletionChunk{
-			RequestId:    result.ID,
-			Model:        result.Model,
-			ProviderSlug: result.ProviderSlug,
-			DeltaContent: delta,
-			Done:         isLast,
-		}
-		if isLast {
-			chunk.FinishReason = result.FinishReason
-			chunk.PromptTokens = result.PromptTokens
-			chunk.CompletionTokens = result.CompletionTokens
-		}
-		if err := stream.Send(chunk); err != nil {
-			return err
-		}
-	}
-	return nil
+	return stream.Send(&versusv1.ChatCompletionChunk{
+		RequestId:        result.ID,
+		Model:            result.Model,
+		ProviderSlug:     result.ProviderSlug,
+		FinishReason:     result.FinishReason,
+		Done:             true,
+		PromptTokens:     result.PromptTokens,
+		CompletionTokens: result.CompletionTokens,
+	})
 }
 
 func (s *GatewayGRPCServer) WebSearch(ctx context.Context, req *versusv1.WebSearchRequest) (*versusv1.WebSearchResponse, error) {
@@ -221,28 +201,4 @@ func (s *GatewayGRPCServer) WebSearch(ctx context.Context, req *versusv1.WebSear
 		return nil, status.Errorf(codes.Unavailable, "web search failed: %v", err)
 	}
 	return resp, nil
-}
-
-func splitUTF8Chunks(s string, maxRunes int) []string {
-	if s == "" {
-		return nil
-	}
-	if maxRunes <= 0 {
-		return []string{s}
-	}
-	var out []string
-	start := 0
-	count := 0
-	for idx := range s {
-		if count == maxRunes {
-			out = append(out, s[start:idx])
-			start = idx
-			count = 0
-		}
-		count++
-	}
-	if start < len(s) && utf8.ValidString(s[start:]) {
-		out = append(out, s[start:])
-	}
-	return out
 }

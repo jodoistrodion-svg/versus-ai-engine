@@ -1,6 +1,7 @@
 package federation
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -144,6 +145,7 @@ type upstreamChatRequest struct {
 	Temperature float64           `json:"temperature,omitempty"`
 	MaxTokens   int32             `json:"max_tokens,omitempty"`
 	ClientEnv   string            `json:"client_env,omitempty"`
+	Stream      bool              `json:"stream,omitempty"`
 }
 
 type upstreamMessage struct {
@@ -170,7 +172,7 @@ type upstreamChatResponse struct {
 	} `json:"_versus_meta"`
 }
 
-func (c *Client) ChatCompletion(ctx context.Context, req *versusv1.ChatCompletionRequest) (*CompletionResult, error) {
+func buildUpstreamChatRequest(req *versusv1.ChatCompletionRequest) upstreamChatRequest {
 	msgs := make([]upstreamMessage, 0, len(req.GetMessages())+1)
 
 	// Automatically inject grounded local RAG chunks when provided by the Local Agent / Desktop shell.
@@ -185,10 +187,7 @@ func (c *Client) ChatCompletion(ctx context.Context, req *versusv1.ChatCompletio
 	}
 
 	for _, m := range req.GetMessages() {
-		msgs = append(msgs, upstreamMessage{
-			Role:    m.GetRole(),
-			Content: m.GetContent(),
-		})
+		msgs = append(msgs, upstreamMessage{Role: m.GetRole(), Content: m.GetContent()})
 	}
 
 	model := strings.TrimSpace(req.GetModel())
@@ -200,14 +199,17 @@ func (c *Client) ChatCompletion(ctx context.Context, req *versusv1.ChatCompletio
 		clientEnv = "desktop"
 	}
 
-	payload := upstreamChatRequest{
+	return upstreamChatRequest{
 		Model:       model,
 		Messages:    msgs,
 		Temperature: req.GetTemperature(),
 		MaxTokens:   req.GetMaxTokens(),
 		ClientEnv:   clientEnv,
 	}
+}
 
+func (c *Client) ChatCompletion(ctx context.Context, req *versusv1.ChatCompletionRequest) (*CompletionResult, error) {
+	payload := buildUpstreamChatRequest(req)
 	rawBytes, err := c.doRaw(ctx, http.MethodPost, "/v1/chat/completions", payload)
 	if err != nil {
 		return nil, err
@@ -237,6 +239,128 @@ func (c *Client) ChatCompletion(ctx context.Context, req *versusv1.ChatCompletio
 		CompletionTokens: parsed.Usage.CompletionTokens,
 		RawPayload:       rawBytes,
 	}, nil
+}
+
+func (c *Client) ChatCompletionStream(
+	ctx context.Context,
+	req *versusv1.ChatCompletionRequest,
+	onDelta func(string) error,
+) (*CompletionResult, error) {
+	payload := buildUpstreamChatRequest(req)
+	payload.Stream = true
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("marshal streaming chat request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/v1/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("create streaming federation request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "text/event-stream")
+	if c.internalSecret != "" {
+		httpReq.Header.Set("X-Internal-Gateway-Secret", c.internalSecret)
+	}
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("federation streaming chat completion: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		bodyBytes, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		if readErr != nil {
+			return nil, fmt.Errorf("federation stream returned HTTP %d (read body: %w)", resp.StatusCode, readErr)
+		}
+		return nil, fmt.Errorf("federation stream returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(bodyBytes)))
+	}
+
+	result := &CompletionResult{Model: payload.Model, FinishReason: "stop"}
+	var content strings.Builder
+	sawDone := false
+	scanner := bufio.NewScanner(resp.Body)
+	scanner.Buffer(make([]byte, 64*1024), 4<<20)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if data == "" {
+			continue
+		}
+		if data == "[DONE]" {
+			sawDone = true
+			break
+		}
+
+		var frame struct {
+			ID      string `json:"id"`
+			Model   string `json:"model"`
+			Choices []struct {
+				Delta struct {
+					Content  string `json:"content"`
+					Reasoning string `json:"reasoning"`
+				} `json:"delta"`
+				FinishReason string `json:"finish_reason"`
+			} `json:"choices"`
+			Usage struct {
+				PromptTokens     int32 `json:"prompt_tokens"`
+				CompletionTokens int32 `json:"completion_tokens"`
+			} `json:"usage"`
+			VersusMeta struct {
+				Provider string `json:"provider"`
+			} `json:"_versus_meta"`
+			Error json.RawMessage `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(data), &frame); err != nil {
+			return nil, fmt.Errorf("decode federation SSE frame: %w", err)
+		}
+		if len(frame.Error) > 0 && string(frame.Error) != "null" {
+			return nil, fmt.Errorf("federation stream error: %s", string(frame.Error))
+		}
+		if frame.ID != "" {
+			result.ID = frame.ID
+		}
+		if frame.Model != "" {
+			result.Model = frame.Model
+		}
+		if frame.VersusMeta.Provider != "" {
+			result.ProviderSlug = frame.VersusMeta.Provider
+		}
+		result.PromptTokens = frame.Usage.PromptTokens
+		result.CompletionTokens = frame.Usage.CompletionTokens
+		if len(frame.Choices) > 0 {
+			choice := frame.Choices[0]
+			if choice.FinishReason != "" {
+				result.FinishReason = choice.FinishReason
+			}
+			delta := choice.Delta.Content
+			if delta == "" {
+				delta = choice.Delta.Reasoning
+			}
+			if delta != "" {
+				content.WriteString(delta)
+				if onDelta != nil {
+					if err := onDelta(delta); err != nil {
+						return nil, fmt.Errorf("forward chat delta to gRPC client: %w", err)
+					}
+				}
+			}
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("read federation SSE stream: %w", err)
+	}
+	if !sawDone {
+		return nil, fmt.Errorf("federation SSE stream ended before [DONE]")
+	}
+	result.Content = content.String()
+	if result.ID == "" {
+		result.ID = fmt.Sprintf("chatcmpl-versus-%d", time.Now().UnixNano())
+	}
+	return result, nil
 }
 
 type EmbeddingsResult struct {

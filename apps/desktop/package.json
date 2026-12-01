@@ -14,7 +14,13 @@
     "test:electron-smoke": "electron ./out/main/index.js --smoke-test",
     "test:electron-updater": "electron ./out/main/index.js --updater-test",
     "package:dir": "npm run build && electron-builder --win --dir --config electron-builder.yml --publish never",
-    "dist:win": "npm run build && electron-builder --win nsis --config electron-builder.yml --publish never"
+    "dist:win": "npm run build && electron-builder --win nsis --config electron-builder.yml --publish never",
+    "test:ipc-security": "tsc -p tsconfig.ipc-test.json && node dist-ipc-test/tests/ipc_security.test.js",
+    "predev": "node scripts/build-local-agent.mjs",
+    "prebuild": "node scripts/build-local-agent.mjs",
+    "pretest:integration": "node scripts/build-local-agent.mjs && node scripts/build-cloud-gateway.mjs",
+    "pretest:electron-smoke": "node scripts/build-local-agent.mjs",
+    "pretest:electron-updater": "node scripts/build-local-agent.mjs"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.13.4",

@@ -93,6 +93,7 @@ class ChatCompletionRequest(BaseModel):
     temperature: Optional[float] = 0.7
     max_tokens: Optional[int] = 4096
     client_env: Optional[str] = "desktop"
+    stream: bool = False
 
 
 class EmbeddingRequest(BaseModel):
@@ -249,6 +250,80 @@ async def chat_completions(req: ChatCompletionRequest):
         preferred_slug = req.model
 
     client_env = getattr(req, "client_env", "desktop") or "desktop"
+    if req.stream:
+        async def stream_response():
+            queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
+            request_id = f"chatcmpl-versus-{uuid.uuid4().hex}"
+            created_ts = int(time.time())
+
+            async def emit_delta(delta: str) -> None:
+                await queue.put(("delta", delta))
+
+            async def produce_result() -> None:
+                try:
+                    result = await delegator.execute_prompt(
+                        prompt=user_prompt,
+                        system_instruction=system_instruction,
+                        preferred_slug=preferred_slug,
+                        client_env=client_env,
+                        on_delta=emit_delta,
+                    )
+                except Exception as exc:
+                    await queue.put(("error", str(exc)))
+                else:
+                    await queue.put(("complete", result))
+
+            producer = asyncio.create_task(produce_result())
+            try:
+                while True:
+                    kind, value = await queue.get()
+                    if kind == "delta":
+                        frame = {
+                            "id": request_id,
+                            "object": "chat.completion.chunk",
+                            "created": created_ts,
+                            "model": "versus-auto",
+                            "choices": [{"index": 0, "delta": {"content": value}, "finish_reason": None}],
+                        }
+                        yield f"data: {json.dumps(frame, ensure_ascii=False)}\n\n"
+                        continue
+
+                    if kind == "error":
+                        yield f"data: {json.dumps({'error': str(value)}, ensure_ascii=False)}\n\n"
+                    else:
+                        result = value
+                        text = result.get("text", "")
+                        frame = {
+                            "id": request_id,
+                            "object": "chat.completion.chunk",
+                            "created": created_ts,
+                            "model": result.get("model", "versus-auto"),
+                            "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                            "usage": {
+                                "prompt_tokens": len(user_prompt) // 4,
+                                "completion_tokens": len(text) // 4,
+                                "total_tokens": (len(user_prompt) + len(text)) // 4,
+                            },
+                            "_versus_meta": {
+                                "provider": result.get("slug", result.get("provider", "")),
+                                "tier": result.get("tier", ""),
+                                "attempted": result.get("attempted", []),
+                            },
+                        }
+                        yield f"data: {json.dumps(frame, ensure_ascii=False)}\n\n"
+                    yield "data: [DONE]\n\n"
+                    break
+            finally:
+                if not producer.done():
+                    producer.cancel()
+                await asyncio.gather(producer, return_exceptions=True)
+
+        return StreamingResponse(
+            stream_response(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     result = await delegator.execute_prompt(
         prompt=user_prompt,
         system_instruction=system_instruction,

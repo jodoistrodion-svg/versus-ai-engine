@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { dialog, ipcMain, shell, type BrowserWindow } from 'electron';
+import path from 'node:path';
+import { dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import {
   IPC_CHANNELS,
   type AuthStatusDTO,
@@ -11,6 +12,7 @@ import {
   type WebSearchInput
 } from '../shared/ipc';
 import type { LocalAgentSupervisor } from './agentSupervisor';
+import { assertTrustedIpcSender } from './ipcSecurity';
 import {
   DEFAULT_VPS_PUBLIC_URL,
   type CloudGatewayBridge
@@ -87,39 +89,53 @@ export async function completeOAuthCodeExchange(
   }
 ): Promise<AuthStatusDTO> {
   const code = assertNonEmptyString(input?.code, 'code');
-  let verifier = (input?.codeVerifier || '').trim();
-  let redirectUri = (input?.redirectUri || '').trim();
 
-  if (!verifier) {
-    const storedState = await supervisor.getSecret(AUTH_SECRET_NS, 'oauth_state');
-    if (storedState.found && storedState.value) {
-      const providedState = (input?.state || '').trim();
-      if (!providedState || providedState !== storedState.value) {
-        throw new Error('OAuth CSRF state mismatch');
-      }
-    }
-    const storedVerifier = await supervisor.getSecret(AUTH_SECRET_NS, 'pkce_verifier');
-    if (!storedVerifier.found || !storedVerifier.value) {
-      throw new Error('Missing PKCE code_verifier in OS Keychain/DPAPI Vault');
-    }
-    verifier = storedVerifier.value;
+  // State, PKCE verifier and redirect URI are created together by AUTH_START_OAUTH.
+  // None may be supplied or bypassed by the renderer/deep-link callback.
+  const [storedState, storedVerifier, storedRedirect] = await Promise.all([
+    supervisor.getSecret(AUTH_SECRET_NS, 'oauth_state'),
+    supervisor.getSecret(AUTH_SECRET_NS, 'pkce_verifier'),
+    supervisor.getSecret(AUTH_SECRET_NS, 'redirect_uri')
+  ]);
+
+  if (!storedState.found || !storedState.value) {
+    throw new Error('Missing OAuth CSRF state in OS Keychain/DPAPI Vault');
+  }
+  const providedState = (input?.state || '').trim();
+  const expectedStateBytes = Buffer.from(storedState.value, 'utf8');
+  const providedStateBytes = Buffer.from(providedState, 'utf8');
+  if (
+    expectedStateBytes.length !== providedStateBytes.length ||
+    !crypto.timingSafeEqual(expectedStateBytes, providedStateBytes)
+  ) {
+    throw new Error('OAuth CSRF state mismatch');
   }
 
-  if (!redirectUri) {
-    const storedRedir = await supervisor.getSecret(AUTH_SECRET_NS, 'redirect_uri');
-    if (storedRedir.found && storedRedir.value) {
-      redirectUri = storedRedir.value;
-    } else {
-      const publicGatewayHttp = (process.env.VERSUS_PUBLIC_URL || DEFAULT_VPS_PUBLIC_URL).trim().replace(/\/+$/, '');
-      if (publicGatewayHttp) {
-        redirectUri = `${publicGatewayHttp}/auth/google/callback`;
-      }
-    }
+  if (!storedVerifier.found || !storedVerifier.value) {
+    throw new Error('Missing PKCE code_verifier in OS Keychain/DPAPI Vault');
   }
+  const suppliedVerifier = (input?.codeVerifier || '').trim();
+  if (suppliedVerifier && suppliedVerifier !== storedVerifier.value) {
+    throw new Error('OAuth PKCE verifier mismatch');
+  }
+  const verifier = storedVerifier.value;
 
-  await supervisor.deleteSecret(AUTH_SECRET_NS, 'pkce_verifier').catch(() => {});
-  await supervisor.deleteSecret(AUTH_SECRET_NS, 'oauth_state').catch(() => {});
-  await supervisor.deleteSecret(AUTH_SECRET_NS, 'redirect_uri').catch(() => {});
+  if (!storedRedirect.found || !storedRedirect.value) {
+    throw new Error('Missing OAuth redirect URI in OS Keychain/DPAPI Vault');
+  }
+  const suppliedRedirect = (input?.redirectUri || '').trim();
+  if (suppliedRedirect && suppliedRedirect !== storedRedirect.value) {
+    throw new Error('OAuth redirect URI mismatch');
+  }
+  const redirectUri = storedRedirect.value;
+
+  // Fail closed: do not exchange the authorization code unless the one-time
+  // OAuth transaction has been consumed successfully from the OS vault.
+  await Promise.all([
+    supervisor.deleteSecret(AUTH_SECRET_NS, 'pkce_verifier'),
+    supervisor.deleteSecret(AUTH_SECRET_NS, 'oauth_state'),
+    supervisor.deleteSecret(AUTH_SECRET_NS, 'redirect_uri')
+  ]);
 
   const pair = await gateway.exchangeOAuthCode({
     provider: input?.provider || 'google',
@@ -142,22 +158,36 @@ export async function completeOAuthCodeExchange(
 
 export function registerIpcHandlers(deps: IPCHandlerDeps): void {
   const { supervisor, gateway, getWindow, onRequestUpdateRestart } = deps;
+  const handle = (
+    channel: string,
+    listener: (event: IpcMainInvokeEvent, ...args: any[]) => unknown
+  ): void => {
+    ipcMain.handle(channel, (event, ...args) => {
+      assertTrustedIpcSender(
+        event,
+        getWindow(),
+        process.env['ELECTRON_RENDERER_URL'],
+        path.resolve(__dirname, '../renderer/index.html')
+      );
+      return listener(event, ...args);
+    });
+  };
 
-  ipcMain.handle(IPC_CHANNELS.AGENT_HEALTH, () => supervisor.health());
-  ipcMain.handle(IPC_CHANNELS.AGENT_SPECS, () => supervisor.getSystemSpecs());
-  ipcMain.handle(IPC_CHANNELS.WORKSPACE_LIST, () => supervisor.listWorkspaces());
+  handle(IPC_CHANNELS.AGENT_HEALTH, () => supervisor.health());
+  handle(IPC_CHANNELS.AGENT_SPECS, () => supervisor.getSystemSpecs());
+  handle(IPC_CHANNELS.WORKSPACE_LIST, () => supervisor.listWorkspaces());
 
-  ipcMain.handle(IPC_CHANNELS.WORKSPACE_REGISTER, (_e, input: { name: string; rootPath: string; ragEnabled: boolean }) => {
+  handle(IPC_CHANNELS.WORKSPACE_REGISTER, (_e, input: { name: string; rootPath: string; ragEnabled: boolean }) => {
     const name = assertNonEmptyString(input?.name, 'name');
     const rootPath = assertNonEmptyString(input?.rootPath, 'rootPath');
     return supervisor.registerWorkspace(name, rootPath, Boolean(input?.ragEnabled));
   });
 
-  ipcMain.handle(IPC_CHANNELS.WORKSPACE_REMOVE, (_e, id: string) => {
+  handle(IPC_CHANNELS.WORKSPACE_REMOVE, (_e, id: string) => {
     return supervisor.removeWorkspace(assertNonEmptyString(id, 'id'));
   });
 
-  ipcMain.handle(IPC_CHANNELS.WORKSPACE_PICK_DIR, async () => {
+  handle(IPC_CHANNELS.WORKSPACE_PICK_DIR, async () => {
     const win = getWindow();
     const res = win
       ? await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
@@ -168,39 +198,39 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     return { canceled: false, path: res.filePaths[0] };
   });
 
-  ipcMain.handle(IPC_CHANNELS.SECRET_STORE, (_e, input: { namespace: string; key: string; value: string }) => {
+  handle(IPC_CHANNELS.SECRET_STORE, (_e, input: { namespace: string; key: string; value: string }) => {
     const ns = assertNonEmptyString(input?.namespace, 'namespace');
     const key = assertNonEmptyString(input?.key, 'key');
     const val = assertNonEmptyString(input?.value, 'value');
     return supervisor.storeSecret(ns, key, val);
   });
 
-  ipcMain.handle(IPC_CHANNELS.SECRET_HAS, (_e, input: { namespace: string; key: string }) => {
+  handle(IPC_CHANNELS.SECRET_HAS, (_e, input: { namespace: string; key: string }) => {
     const ns = assertNonEmptyString(input?.namespace, 'namespace');
     const key = assertNonEmptyString(input?.key, 'key');
     return supervisor.hasSecret(ns, key);
   });
 
-  ipcMain.handle(IPC_CHANNELS.SECRET_DELETE, (_e, input: { namespace: string; key: string }) => {
+  handle(IPC_CHANNELS.SECRET_DELETE, (_e, input: { namespace: string; key: string }) => {
     const ns = assertNonEmptyString(input?.namespace, 'namespace');
     const key = assertNonEmptyString(input?.key, 'key');
     return supervisor.deleteSecret(ns, key);
   });
 
-  ipcMain.handle(IPC_CHANNELS.AUDIT_LIST, (_e, input?: { workspaceId?: string; sessionId?: string; limit?: number; offset?: number }) => {
+  handle(IPC_CHANNELS.AUDIT_LIST, (_e, input?: { workspaceId?: string; sessionId?: string; limit?: number; offset?: number }) => {
     const limit = typeof input?.limit === 'number' && input.limit > 0 && input.limit <= 500 ? input.limit : 50;
     const offset = typeof input?.offset === 'number' && input.offset >= 0 ? input.offset : 0;
     return supervisor.listAuditEvents(input?.workspaceId || '', input?.sessionId || '', limit, offset);
   });
 
-  ipcMain.handle(IPC_CHANNELS.GATEWAY_HEALTH, () => gateway.health());
-  ipcMain.handle(IPC_CHANNELS.GATEWAY_PROVIDERS, () => gateway.listProviders());
-  ipcMain.handle(IPC_CHANNELS.GATEWAY_MODELS, () => gateway.listModels());
-  ipcMain.handle(IPC_CHANNELS.GATEWAY_SET_ADDR, (_e, addr: string) => {
+  handle(IPC_CHANNELS.GATEWAY_HEALTH, () => gateway.health());
+  handle(IPC_CHANNELS.GATEWAY_PROVIDERS, () => gateway.listProviders());
+  handle(IPC_CHANNELS.GATEWAY_MODELS, () => gateway.listModels());
+  handle(IPC_CHANNELS.GATEWAY_SET_ADDR, (_e, addr: string) => {
     return { address: gateway.setAddress(assertNonEmptyString(addr, 'address')) };
   });
 
-  ipcMain.handle(IPC_CHANNELS.CHAT_START_STREAM, async (_e, input: ChatStartStreamInput) => {
+  handle(IPC_CHANNELS.CHAT_START_STREAM, async (_e, input: ChatStartStreamInput) => {
     const requestId = assertNonEmptyString(input?.requestId, 'requestId');
     if (!Array.isArray(input?.messages) || input.messages.length === 0) {
       throw new Error('messages must be a non-empty array');
@@ -244,11 +274,11 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     return { accepted: true };
   });
 
-  ipcMain.handle(IPC_CHANNELS.CHAT_CANCEL_STREAM, (_e, requestId: string) => {
+  handle(IPC_CHANNELS.CHAT_CANCEL_STREAM, (_e, requestId: string) => {
     return { canceled: gateway.cancelChatStream(assertNonEmptyString(requestId, 'requestId')) };
   });
 
-  ipcMain.handle(IPC_CHANNELS.TOOL_EXECUTE, async (_e, input: ExecuteToolInput) => {
+  handle(IPC_CHANNELS.TOOL_EXECUTE, async (_e, input: ExecuteToolInput) => {
     const isWebTool =
       input?.toolKind === 'BROWSER_NAVIGATE' ||
       input?.toolKind === 'BROWSER_ACTION' ||
@@ -279,7 +309,7 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     return { events };
   });
 
-  ipcMain.handle(
+  handle(
     IPC_CHANNELS.PERMISSION_DECIDE,
     (_e, input: { permissionRequestId: string; decision: PermissionDecisionValue; reason?: string }) => {
       const id = assertNonEmptyString(input?.permissionRequestId, 'permissionRequestId');
@@ -290,7 +320,7 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     }
   );
 
-  ipcMain.handle(IPC_CHANNELS.RAG_INDEX, (_e, input: { workspaceId: string; forceRebuild?: boolean }) => {
+  handle(IPC_CHANNELS.RAG_INDEX, (_e, input: { workspaceId: string; forceRebuild?: boolean }) => {
     const workspaceId = assertNonEmptyString(input?.workspaceId, 'workspaceId');
     return supervisor.indexWorkspace(workspaceId, Boolean(input?.forceRebuild), (evt) => {
       const win = getWindow();
@@ -300,11 +330,11 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     });
   });
 
-  ipcMain.handle(IPC_CHANNELS.RAG_STATUS, (_e, workspaceId: string) => {
+  handle(IPC_CHANNELS.RAG_STATUS, (_e, workspaceId: string) => {
     return supervisor.getRagStatus(assertNonEmptyString(workspaceId, 'workspaceId'));
   });
 
-  ipcMain.handle(IPC_CHANNELS.RAG_QUERY, (_e, input: { workspaceId: string; query: string; topK?: number }) => {
+  handle(IPC_CHANNELS.RAG_QUERY, (_e, input: { workspaceId: string; query: string; topK?: number }) => {
     return supervisor.queryRag(
       assertNonEmptyString(input?.workspaceId, 'workspaceId'),
       assertNonEmptyString(input?.query, 'query'),
@@ -312,17 +342,17 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     );
   });
 
-  ipcMain.handle(IPC_CHANNELS.BROWSER_RUN, (_e, input: BrowserActionInput) => {
+  handle(IPC_CHANNELS.BROWSER_RUN, (_e, input: BrowserActionInput) => {
     const url = assertNonEmptyString(input?.url, 'url');
     return supervisor.runBrowserAction({ ...input, url });
   });
 
-  ipcMain.handle(IPC_CHANNELS.WEB_SEARCH, (_e, input: WebSearchInput) => {
+  handle(IPC_CHANNELS.WEB_SEARCH, (_e, input: WebSearchInput) => {
     const query = assertNonEmptyString(input?.query, 'query');
     return gateway.webSearch({ ...input, query });
   });
 
-  ipcMain.handle(IPC_CHANNELS.AUTH_START_OAUTH, async (_e, provider: 'google') => {
+  handle(IPC_CHANNELS.AUTH_START_OAUTH, async (_e, provider: 'google') => {
     if (provider !== 'google') {
       throw new Error('Unsupported OAuth provider');
     }
@@ -349,14 +379,14 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     return { started: true, authorizeUrl: authUrl.toString() };
   });
 
-  ipcMain.handle(
+  handle(
     IPC_CHANNELS.AUTH_EXCHANGE_CODE,
     (_e, input: { provider?: 'google'; code: string; state?: string; codeVerifier?: string; redirectUri?: string }) => {
       return completeOAuthCodeExchange(supervisor, gateway, input);
     }
   );
 
-  ipcMain.handle(
+  handle(
     IPC_CHANNELS.AUTH_LOGIN_PASSWORD,
     async (_e, input: { login: string; password: string }) => {
       const login = assertNonEmptyString(input?.login, 'login');
@@ -372,7 +402,7 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     }
   );
 
-  ipcMain.handle(
+  handle(
     IPC_CHANNELS.AUTH_REGISTER_PASSWORD,
     async (_e, input: { username: string; email: string; password: string }) => {
       const username = assertNonEmptyString(input?.username, 'username');
@@ -394,7 +424,7 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     }
   );
 
-  ipcMain.handle(IPC_CHANNELS.AUTH_REFRESH, async () => {
+  handle(IPC_CHANNELS.AUTH_REFRESH, async () => {
     const refSec = await supervisor.getSecret(AUTH_SECRET_NS, 'refresh_token');
     if (!refSec.found || !refSec.value) {
       return { authenticated: false, user: null };
@@ -416,7 +446,7 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.AUTH_GET_USER, async () => {
+  handle(IPC_CHANNELS.AUTH_GET_USER, async () => {
     if (gateway.getAccessToken()) {
       try {
         const user = await gateway.getCurrentUser();
@@ -428,7 +458,7 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     return restoreGatewaySessionFromVault(supervisor, gateway);
   });
 
-  ipcMain.handle(IPC_CHANNELS.AUTH_LOGOUT, async () => {
+  handle(IPC_CHANNELS.AUTH_LOGOUT, async () => {
     const refSec = await supervisor.getSecret(AUTH_SECRET_NS, 'refresh_token').catch(() => ({ found: false, value: '' }));
     if (gateway.getAccessToken()) {
       await gateway.revokeSession(refSec.found ? refSec.value : '', false).catch(() => {});
@@ -439,18 +469,41 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     return { loggedOut: true };
   });
 
-  ipcMain.handle(
+  handle(
     IPC_CHANNELS.SYNC_MESSAGES,
-    (_e, input: { sessionId: string; sinceUnix?: number; pushMessages?: SyncMessageDTO[] }) => {
+    (_e, input: { sessionId?: string; sinceUnix?: number; pushMessages?: SyncMessageDTO[] }) => {
+      const sessionId = typeof input?.sessionId === 'string' ? input.sessionId.trim() : '';
+      const pushMessages = input?.pushMessages ?? [];
+      if (!Array.isArray(pushMessages) || pushMessages.length > 500) {
+        throw new Error('pushMessages must be an array with at most 500 records');
+      }
+      if (pushMessages.length > 0 && !sessionId) {
+        throw new Error('sessionId is required when pushing chat messages');
+      }
+      for (const message of pushMessages) {
+        if (
+          !message ||
+          typeof message.id !== 'string' ||
+          !message.id.trim() ||
+          message.id.length > 256 ||
+          message.sessionId !== sessionId ||
+          (message.role !== 'user' && message.role !== 'assistant') ||
+          typeof message.content !== 'string' ||
+          message.content.length > 1_000_000 ||
+          !Number.isFinite(message.createdAtUnix)
+        ) {
+          throw new Error('Invalid chat message record');
+        }
+      }
       return gateway.syncMessages({
-        sessionId: assertNonEmptyString(input?.sessionId || 'desktop-main', 'sessionId'),
+        sessionId,
         sinceUnix: input?.sinceUnix ?? 0,
-        pushMessages: input?.pushMessages ?? []
+        pushMessages
       });
     }
   );
 
-  ipcMain.handle(IPC_CHANNELS.SHELL_OPEN_EXTERNAL, async (_e, rawUrl: string) => {
+  handle(IPC_CHANNELS.SHELL_OPEN_EXTERNAL, async (_e, rawUrl: string) => {
     const urlStr = assertNonEmptyString(rawUrl, 'url');
     if (!isAllowedExternalUrl(urlStr)) {
       throw new Error('Blocked external URL protocol');
@@ -459,7 +512,7 @@ export function registerIpcHandlers(deps: IPCHandlerDeps): void {
     return { opened: true };
   });
 
-  ipcMain.handle(IPC_CHANNELS.UPDATER_RESTART, () => {
+  handle(IPC_CHANNELS.UPDATER_RESTART, () => {
     return { triggered: onRequestUpdateRestart() };
   });
 }
