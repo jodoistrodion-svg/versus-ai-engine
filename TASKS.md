@@ -57,51 +57,92 @@ Versus added `apps/desktop/.npmrc` with `install-links=true`. npm documents that
 
 ---
 
-## VAI-009 — Verify Electron desktop runtime startup on Windows
+## VAI-009 — Full Windows Desktop runtime and integration acceptance
 
-**Status:** BLOCKED  
+**Status:** READY  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Executor:** `ANTIGRAVITY_LOCAL_VERIFY`  
 **Dispatch:** `MANUAL_BOOTSTRAP`  
-**Target SHA:** `8fe004eabbb29b1155791c8793eec0bf19a19be9`  
+**Target SHA:** `5be56d80ed6912fc37e18a6d2ee0506b847f3873`  
 **Technical owner:** Versus  
-**Priority:** P0 — first real desktop runtime gate
+**Priority:** P0 — first complete Windows desktop acceptance gate
 
 ### Context
 
-VAI-008 restored the local `@versus/proto-ts` dependency and Antigravity reported a successful Desktop production build on Windows 11. Compilation does not prove Electron can start, load the renderer, launch the bundled/local agent, or shut down cleanly. The Desktop package already exposes `npm run test:electron-smoke`, which launches the built Electron main process with `--smoke-test` and performs renderer/API, security, local-agent health, system-specs, RAG-idle, CSP, asset and UI checks.
+The previous run reached only the first blocker: Electron could not find the Local Agent binary because no Desktop lifecycle script built it. Versus has now added `apps/desktop/scripts/build-local-agent.mjs`, wired it into dev/build/integration/smoke/updater lifecycle scripts, and added Go setup plus Electron smoke execution to the Windows CI workflow.
 
-### Authorized local verification
+This task is deliberately NOT a "does the window open?" check. It validates the complete local runtime path, integration boundaries, user-visible UI, packaging resources and process lifecycle. The exact target SHA above is mandatory. Do not silently test an older product commit.
 
-1. Confirm the exact branch, clean worktree and Target SHA. Do not overwrite local changes. Read `AGENTS.md`, `TASKS.md` and `AI_REPORT.md`.
-2. From `apps/desktop`, confirm the installed dependency remains resolvable with `npm ls @versus/proto-ts`; do not reinstall unless the local package is missing.
-3. Run `npm run test:electron-smoke` against the already-built output. Capture the complete sanitized output, exit code, elapsed time, and whether the local-agent child process starts and is cleaned up.
-4. If the smoke test passes, run `npm run dev` and verify on the actual Windows desktop:
-   - Electron opens a visible Versus AI window without a blank renderer or startup crash.
-   - The renderer loads and the primary chat/workspace UI is interactive.
-   - The Local Agent starts and the app reports a healthy local runtime.
-   - Closing the window/application terminates the Local Agent and does not leave orphaned Versus processes.
-5. Record screenshots only if they add useful evidence and contain no personal data or secrets. Redact local paths/usernames if included in logs.
-6. Do not start OAuth, alter credentials, change Gateway configuration, send provider requests, or use production accounts in this task. Those are separate integration steps.
-7. Do not edit product source, package manifests, lockfiles, generated files or build configuration. If a defect occurs, stop and report exact reproduction steps and logs for Versus to fix.
-8. Update `AI_REPORT.md` with the exact tested SHA, Windows/toolchain versions, commands, exit codes, observed window/runtime behavior, Local Agent lifecycle and all PASS/FAIL/NOT RUN results. Update VAI-009 to REVIEW or BLOCKED and commit only `AI_REPORT.md` and `TASKS.md` to this branch.
+### Phase A — Clean-checkout build and static gates
+
+1. Confirm exact branch, clean worktree and HEAD. Fetch the target SHA and fast-forward only if the worktree is clean and the branch is not divergent. Never reset, clean, stash or overwrite user changes.
+2. Record Windows version/build, CPU architecture, Node/npm/Go versions, Antigravity CLI version, starting HEAD and final tested SHA.
+3. Read `AGENTS.md`, `TASKS.md`, `AI_REPORT.md`, `apps/desktop/package.json`, `apps/desktop/electron-builder.yml` and the Local Agent build/resolver files.
+4. From `apps/desktop`, run `npm ls @versus/proto-ts`, `npm run typecheck`, `npm run test:ipc-security`, `npm run test:integration`, and `npm run build`. Record each command separately with exit code and duration. Do not skip tests just because a later runtime check is the main objective.
+5. Verify `bin/local-agent.exe` exists, is non-empty, is a valid Windows x64 executable, and was built from the target checkout. Verify the generated binary is ignored by Git and no binary was staged/committed.
+6. Verify the built Desktop output contains main, preload and renderer artifacts.
+
+### Phase B — Electron smoke and actual Windows GUI
+
+1. Run `npm run test:electron-smoke`. Require exit code 0 and the `SMOKE_TEST_PASS` event. Record the full sanitized output.
+2. Run `npm run dev` and inspect the actual Windows desktop:
+   - A visible Versus AI window opens; no blank page, fatal main-process error, renderer crash or missing asset.
+   - Primary login/chat/workspace UI is present and interactive; test navigation, input focus, typing and basic UI interaction.
+   - Browser DevTools/console has no uncaught exception or persistent critical resource failure. Do not hide or suppress errors.
+   - Local Agent starts, reports healthy, returns system specs and RAG status, and remains connected during the session.
+3. Exercise a local workspace operation that does not require external credentials: create/register a disposable test workspace under a temporary directory, verify it appears in the UI/runtime, then remove it and clean only that task-created temporary directory.
+4. Close the app normally. Verify Electron and Local Agent processes both exit. Check for orphan processes by PID/process command line; do not kill unrelated processes.
+
+### Phase C — Gateway, authentication, provider streaming and persistence
+
+1. Inspect only whether the workstation already has a configured non-production test environment and test account. Do not print or copy secret values into logs, screenshots, commits or reports.
+2. If a non-production OAuth account and a configured real provider are already available, execute the full vertical slice:
+   - sign in through the actual Desktop UI;
+   - confirm the authenticated Gateway session is restored and the user profile is shown;
+   - submit a unique harmless prompt to the configured provider;
+   - verify the response arrives incrementally (multiple deltas before completion), not as one buffered final response;
+   - verify the completed user/assistant messages are synced and visible in chat history;
+   - close and restart Desktop, authenticate/restore session as designed, and verify the same conversation is restored with its messages.
+3. Capture timings and sanitized evidence. Never disclose access/refresh tokens, OAuth codes, provider keys, account identifiers or private prompt content.
+4. If credentials/provider configuration are absent, do not request or invent secrets and do not use a production account. Mark this phase NOT RUN with the exact missing prerequisite. Do not mark the whole task DONE.
+5. Record Gateway/Federation health and relevant sanitized logs. Do not change Gateway config, DNS, TLS, databases or provider settings during verification.
+
+### Phase D — Packaged application and Local Agent resource resolution
+
+1. Run `npm run package:dir` from `apps/desktop`. This must execute the prebuild Local Agent build and package the binary through `electron-builder.yml` extraResources.
+2. Inspect the generated unpacked application and confirm `resources/bin/local-agent.exe` exists and is non-empty.
+3. Launch the unpacked packaged executable (not the dev Electron command). Verify it resolves and starts the packaged Local Agent, loads the renderer and reaches healthy local runtime.
+4. Close it normally and verify no orphan Electron/Local Agent processes remain.
+5. Do not create a distributable release, sign, publish, upload, or install over the owner's existing production application. Do not run `dist:win`.
+
+### Reporting and boundaries
+
+- Update `AI_REPORT.md` with a phase-by-phase PASS/FAIL/NOT RUN matrix, exact commands, exit codes, durations, sanitized relevant logs, Windows/toolchain versions, exact tested SHA, process IDs and shutdown evidence.
+- Update only the VAI-009 status/details in `TASKS.md`.
+- Commit and push only `AI_REPORT.md` and `TASKS.md` to this feature branch. Do not commit build outputs, binaries, caches, screenshots containing personal data, or product source changes.
+- If any phase fails, stop at the failure, preserve evidence and mark BLOCKED. Do not patch source locally; Versus owns implementation and will publish a new target SHA for a rerun.
+- If Phase C prerequisites are missing, complete all other phases, mark Phase C NOT RUN and task BLOCKED pending a separate authorized test-environment setup. Never treat a skipped phase as a pass.
 
 ### Acceptance criteria
 
-- The built Electron smoke test exits 0 and emits its `SMOKE_TEST_PASS` event.
-- The visible development app opens and renders the primary UI without a fatal startup/renderer error.
-- Local Agent startup and clean shutdown are observed, not inferred from build success.
-- No orphaned app/agent process remains after shutdown.
-- No source or dependency files are modified during local verification.
-- Evidence is tied to the exact Target SHA and recorded in `AI_REPORT.md`.
-- Task ends in REVIEW or BLOCKED; only Versus may mark it DONE.
+- Clean-checkout Local Agent build succeeds through npm lifecycle automation.
+- Dependency resolution, typecheck, IPC security tests, integration tests and desktop build all pass.
+- Electron smoke emits `SMOKE_TEST_PASS`.
+- Actual Windows GUI is visible and interactive; Local Agent health/system-specs/RAG checks pass.
+- Disposable local workspace operation succeeds and cleanup is verified.
+- If non-production auth/provider configuration exists, real UI login → Gateway → provider streaming → history persistence → restart restoration succeeds.
+- Packaged app includes and starts its own Local Agent from `resources/bin`.
+- Both dev and packaged shutdown leave no orphan processes.
+- No source/config/manifest/lockfile changes are made by Antigravity.
+- Task ends REVIEW only if every applicable acceptance item passes; otherwise BLOCKED with explicit NOT RUN prerequisites. Only Versus may mark DONE.
 
 ### Safety / out of scope
 
-- No OAuth sign-in, Gateway auth exchange, external AI-provider call or production account use.
-- No credential, environment, DNS, TLS, database or deployment changes.
-- No packaging, installer signing, release or deployment.
-- No main merge, force-push, source edits or permission bypass.
+- No production accounts, production provider keys, production database changes or deployment.
+- No OAuth/provider secrets in logs or reports.
+- No DNS/TLS/Gateway/provider configuration edits.
+- No release signing, publishing, installer distribution or replacement of an installed application.
+- No source edits, merge, main modification, force-push or permission bypass.
 
 ---
 
