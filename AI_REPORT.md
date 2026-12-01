@@ -56,3 +56,21 @@ PHASE2 INTEGRATION TEST FAILED: Error: 14 UNAVAILABLE: No connection established
 
 ## Final result
 - **VAI-009 Status:** **BLOCKED** (Phase A failed at `npm run test:integration` with gRPC `14 UNAVAILABLE` on `LocalAgentSupervisor.health()`).
+
+## Anti-Slop 30-Point UI Audit (for Versus / ChatGPT review)
+
+Audited `apps/desktop/src/renderer/src/` (`App.tsx`, `index.css`, `components/*.tsx`) against the 30 "AI slop" criteria from the owner's reference video (`media_1796150337606_c368ab1b.mp4`). Per `AGENTS.md`, no product source files were modified locally without Versus/owner architectural confirmation on whether to keep or replace the 1:1 legacy glassmorphism aesthetic.
+
+- **Already absent (clean):**
+  - #1 Sharp gradients, #2 Lucide icons (inline SVGs used), #3 Pure white background (dark `.mp4` video background), #4 Rainbow colors, #6 3 cards in a row, #9 Em-dashes (`em_dash=0` in renderer TSX/CSS), #11 Side accent bar, #12 Fake testimonials, #13 Bento grid, #14 Terminal window mockup, #15 "It's not X, it's Y" copy, #16 Checkmark feature lists, #17 3 pricing tiers, #20 Purple on black, #22 Blurred gradient blobs, #23 Dot grid, #24 Sparkle icons, #25 Running arrows, #30 Boring pastel.
+- **Present due to 1:1 legacy glassmorphism UI spec (requires owner/Versus decision before changing):**
+  - #5 `box-shadow` on glass panels/pills (`index.css:28,45,99,126,252,274,453`)
+  - #8 Liquid glass `backdrop-filter: blur(...)` (`index.css:25,36,95,123,265,451`)
+  - #10 `Inter` font-family (`index.css:7`)
+  - #19 Heavy rounded corners `border-radius: 9999px / 28px / 24px` (`index.css:69,98,127,175,186,199,245,272,449`)
+  - #28 Hover effects across buttons/items
+  - #29 Neon lime glow (`rgba(212, 236, 152, 0.2)` at `index.css:45`)
+- **Actionable slop gaps to fix cleanly:**
+  - #7 Emojis in UI (`ChatPanel.tsx`: `⚠` x2; `ProvidersPanel.tsx`: `✓`, `🔑`, `🗑`) → replace with inline SVG icons.
+  - #18 Live demo / #21 Loading skeletons → add skeleton placeholders instead of empty/goo-only loading states.
+  - #26 Offer (Оферта) & #27 Data/Privacy Policy (Политика данных) → add links/screens in `AuthModal.tsx` and footer.
