@@ -59,7 +59,7 @@ Versus added `apps/desktop/.npmrc` with `install-links=true`. npm documents that
 
 ## VAI-009 — Full Windows Desktop runtime and integration acceptance
 
-**Status:** READY  
+**Status:** BLOCKED  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Executor:** `ANTIGRAVITY_LOCAL_VERIFY`  
 **Dispatch:** `MANUAL_BOOTSTRAP`  
