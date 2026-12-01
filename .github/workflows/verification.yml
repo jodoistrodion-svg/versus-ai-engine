@@ -29,6 +29,9 @@ jobs:
       - name: Install desktop dependencies
         working-directory: apps/desktop
         run: npm install --no-audit --no-fund
+      - name: Build Cloud Gateway integration binary
+        working-directory: apps/desktop
+        run: node scripts/build-cloud-gateway.mjs
       - name: Typecheck desktop
         working-directory: apps/desktop
         run: npm run typecheck
