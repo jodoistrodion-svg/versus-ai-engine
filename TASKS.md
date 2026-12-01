@@ -59,11 +59,11 @@ Versus added `apps/desktop/.npmrc` with `install-links=true`. npm documents that
 
 ## VAI-009 — Full Windows Desktop runtime and integration acceptance
 
-**Status:** BLOCKED  
+**Status:** READY  
 **Branch:** `work/agent-coordination-and-oauth-hardening`  
 **Executor:** `ANTIGRAVITY_LOCAL_VERIFY`  
 **Dispatch:** `MANUAL_BOOTSTRAP`  
-**Target SHA:** `5be56d80ed6912fc37e18a6d2ee0506b847f3873`  
+**Target SHA:** `e2b725858ba4736ba739428e11c9f55e1989d121`  
 **Technical owner:** Versus  
 **Priority:** P0 — first complete Windows desktop acceptance gate
 
@@ -71,7 +71,7 @@ Versus added `apps/desktop/.npmrc` with `install-links=true`. npm documents that
 
 The previous run reached only the first blocker: Electron could not find the Local Agent binary because no Desktop lifecycle script built it. Versus has now added `apps/desktop/scripts/build-local-agent.mjs`, wired it into dev/build/integration/smoke/updater lifecycle scripts, and added Go setup plus Electron smoke execution to the Windows CI workflow.
 
-This task is deliberately NOT a "does the window open?" check. It validates the complete local runtime path, integration boundaries, user-visible UI, packaging resources and process lifecycle. The exact target SHA above is mandatory. Do not silently test an older product commit.
+The first Phase A run verified dependency resolution, typecheck and IPC security, and successfully built `bin/local-agent.exe`, but integration tests stopped because `bin/cloud-gateway.exe` was not built. Versus has added `apps/desktop/scripts/build-cloud-gateway.mjs`; `pretest:integration` now builds both Go services, and Windows CI explicitly compiles the Gateway binary. This task is deliberately NOT a "does the window open?" check. It validates the complete local runtime path, integration boundaries, user-visible UI, packaging resources and process lifecycle. The exact target SHA above is mandatory. Do not silently test an older product commit.
 
 ### Phase A — Clean-checkout build and static gates
 
