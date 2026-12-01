@@ -18,7 +18,7 @@
     "test:ipc-security": "tsc -p tsconfig.ipc-test.json && node dist-ipc-test/tests/ipc_security.test.js",
     "predev": "node scripts/build-local-agent.mjs",
     "prebuild": "node scripts/build-local-agent.mjs",
-    "pretest:integration": "node scripts/build-local-agent.mjs",
+    "pretest:integration": "node scripts/build-local-agent.mjs && node scripts/build-cloud-gateway.mjs",
     "pretest:electron-smoke": "node scripts/build-local-agent.mjs",
     "pretest:electron-updater": "node scripts/build-local-agent.mjs"
   },
